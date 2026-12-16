@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcpshield-mcp"
+version = "1.0.0"
+description = "Local STDIO-to-Streamable-HTTP MCP bridge and CLI for MCPShield (https://mcpshield.dev)"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+
+[project.scripts]
+mcpshield-mcp = "mcpshield_mcp:main"
+
+[tool.setuptools]
+py-modules = ["mcpshield_mcp"]
