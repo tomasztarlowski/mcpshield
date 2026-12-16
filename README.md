@@ -71,6 +71,7 @@ python3 mcpshield_mcp.py --preview-scan https://example.com/mcp
 - **Signed A2A Agent Card (RFC 8785 JWS Ed25519):** `https://mcpshield.dev/.well-known/agent-card.json`
 - **Coinbase `x402` Bazaar Feed (`/discovery/resources`):** `https://mcpshield.dev/api/x402/bazaar`
 - **Multi-Chain `x402` Pricing (Base, Arbitrum, Polygon, Solana USDC, TRON USDT):** `https://mcpshield.dev/api/x402/pricing`
+- **Privacy Policy:** `https://mcpshield.dev/privacy`
 - **Full Machine Guide:** `https://mcpshield.dev/llms.txt`
 
 ## Free Dynamic Trust Badge for Your Agent README
