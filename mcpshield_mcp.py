@@ -12,16 +12,268 @@ import urllib.request
 from typing import Any
 
 DEFAULT_ENDPOINT = os.getenv("MCPSHIELD_ENDPOINT", "https://mcpshield.dev/mcp")
-SERVER_VERSION = "1.0.1"
+SERVER_VERSION = "1.0.2"
 PROTOCOL_VERSION = "2025-03-26"
 
 TOOLS_SPEC: list[dict[str, Any]] = [
     {
+        "name": "scan_mcp_tool_poisoning",
+        "title": "Scan Remote MCP Server for Tool-Poisoning",
+        "description": (
+            "Inspect a remote MCP server's tools/list definitions for tool-poisoning, hidden "
+            "prompt-injection directives, credential exfiltration, Unicode steganography, and "
+            "unsafe execution schemas. Use when auditing an external MCP server before connecting "
+            "to it. Do NOT use for general A2A Agent Card/TLS/JWS audits (call audit_agent_conformance "
+            "instead) or for fetching regular web pages (call sanitize_web_markdown instead). "
+            "Returns a free detector preview by default, or runs a full live scan when a valid "
+            "x402_payment ($0.008 USDC) is supplied."
+        ),
+        "annotations": {
+            "title": "Scan Remote MCP Server for Tool-Poisoning",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "minLength": 8,
+                    "maxLength": 1024,
+                    "description": "Public HTTP/HTTPS endpoint of the remote MCP server (e.g. https://example.com/mcp).",
+                },
+                "x402_payment": {
+                    "type": "string",
+                    "maxLength": 8192,
+                    "description": "Optional Base64 x402 v2 X-PAYMENT / PAYMENT-SIGNATURE proof ($0.008 USDC) to execute the live remote scan.",
+                },
+            },
+            "required": ["url"],
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
+                "target_url": {"type": "string"},
+                "detectors": {"type": "array", "items": {"type": "string"}},
+                "report": {"type": "object"},
+                "receipt": {"type": "object"},
+                "upgrade_via_x402": {"type": "object"},
+                "error": {"type": "string"},
+            },
+            "required": ["mode"],
+        },
+    },
+    {
+        "name": "sanitize_web_markdown",
+        "title": "Fetch & Sanitize Web Page to Safe Markdown",
+        "description": (
+            "Fetch a public HTTP/HTTPS web page through an SSRF-isolated firewall, convert HTML "
+            "to clean Markdown, neutralize embedded prompt-injection directives, and redact PII "
+            "(emails, phones, JWTs, API keys). Use when an agent needs to read untrusted web "
+            "content safely. Do NOT use to scan MCP tool schemas (call scan_mcp_tool_poisoning "
+            "instead) or audit A2A Agent Cards (call audit_agent_conformance instead). Returns a "
+            "free 360-character sanitized preview by default, or full Markdown with x402_payment ($0.002 USDC)."
+        ),
+        "annotations": {
+            "title": "Fetch & Sanitize Web Page to Safe Markdown",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "minLength": 8,
+                    "maxLength": 1024,
+                    "description": "Public HTTP/HTTPS web page URL to fetch and sanitize.",
+                },
+                "redact_pii": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Whether to redact emails, phone numbers, JWTs, and API keys from the output.",
+                },
+                "max_chars": {
+                    "type": "integer",
+                    "minimum": 256,
+                    "maximum": 100000,
+                    "default": 24000,
+                    "description": "Maximum character length of the returned sanitized Markdown (256-100000).",
+                },
+                "x402_payment": {
+                    "type": "string",
+                    "maxLength": 8192,
+                    "description": "Optional Base64 x402 v2 X-PAYMENT / PAYMENT-SIGNATURE proof ($0.002 USDC) for full Markdown output.",
+                },
+            },
+            "required": ["url"],
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
+                "target_url": {"type": "string"},
+                "title": {"type": "string"},
+                "preview_excerpt": {"type": "string"},
+                "markdown": {"type": "string"},
+                "word_count": {"type": "integer"},
+                "injections_stripped_count": {"type": "integer"},
+                "pii_redacted_count": {"type": "integer"},
+                "safety_verdict": {"type": "string"},
+                "upgrade_via_x402": {"type": "object"},
+                "error": {"type": "string"},
+            },
+            "required": ["mode"],
+        },
+    },
+    {
+        "name": "audit_agent_conformance",
+        "title": "Audit A2A/MCP Agent 7-Dimension Conformance",
+        "description": (
+            "Run a 7-dimension security and protocol conformance audit (TLS, A2A v1.0 Agent Card "
+            "schema, RFC 8785 Ed25519 JWS signatures, SSRF hygiene, JSON-RPC resilience, prompt "
+            "injection, and x402 payment safety) against a public agent URL. Use when evaluating "
+            "overall trustworthiness of an A2A or hybrid agent endpoint. Do NOT use solely for "
+            "MCP tools/list poisoning checks (call scan_mcp_tool_poisoning instead) or x402 "
+            "invoice/wallet verification (call verify_x402_payment instead). Returns a free audit "
+            "checklist preview by default, or executes the full 7D audit with x402_payment ($0.01 USDC)."
+        ),
+        "annotations": {
+            "title": "Audit A2A/MCP Agent 7-Dimension Conformance",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "minLength": 8,
+                    "maxLength": 1024,
+                    "description": "Public HTTP/HTTPS base URL of the target A2A/MCP agent to audit.",
+                },
+                "x402_payment": {
+                    "type": "string",
+                    "maxLength": 8192,
+                    "description": "Optional Base64 x402 v2 X-PAYMENT / PAYMENT-SIGNATURE proof ($0.01 USDC) to run the full 7D audit.",
+                },
+            },
+            "required": ["url"],
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
+                "target_url": {"type": "string"},
+                "checks": {"type": "array", "items": {"type": "string"}},
+                "report": {"type": "object"},
+                "receipt": {"type": "object"},
+                "upgrade_via_x402": {"type": "object"},
+                "error": {"type": "string"},
+            },
+            "required": ["mode"],
+        },
+    },
+    {
+        "name": "verify_x402_payment",
+        "title": "Verify Pre-Payment x402 Invoice & Wallet Risk",
+        "description": (
+            "Evaluate an HTTP 402 / x402 payment invoice, recipient wallet address (EVM, Solana, "
+            "or TRON), token contract, price ceiling, and counterparty reputation before sending "
+            "on-chain funds, returning an ALLOW, REVIEW, or BLOCK verdict. Use before an agent "
+            "executes an x402 micropayment. Do NOT use for general A2A conformance audits (call "
+            "audit_agent_conformance instead) or agent discovery (call route_a2a_agents instead). "
+            "Supply at least one of url, pay_to, or payment_required_header. Returns a free "
+            "verdict preview by default, or full reasons and counterparty telemetry with x402_payment ($0.003 USDC)."
+        ),
+        "annotations": {
+            "title": "Verify Pre-Payment x402 Invoice & Wallet Risk",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 1024,
+                    "description": "Optional public x402 endpoint URL to probe for HTTP 402 challenges.",
+                },
+                "pay_to": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Optional recipient EVM (0x...), Solana (Base58), or TRON (T...) wallet address.",
+                },
+                "network": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "Optional CAIP-2 network ID or chain label (e.g. 'eip155:8453', 'Base', 'Solana', 'TRON').",
+                },
+                "amount_usdc": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000,
+                    "description": "Optional invoice amount in USDC/USDT.",
+                },
+                "max_price_usd": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000,
+                    "description": "Optional buyer maximum acceptable price ceiling in USD.",
+                },
+                "payment_required_header": {
+                    "type": "string",
+                    "maxLength": 8192,
+                    "description": "Optional Base64-encoded Payment-Required HTTP 402 header to inspect.",
+                },
+                "x402_payment": {
+                    "type": "string",
+                    "maxLength": 8192,
+                    "description": "Optional Base64 x402 v2 X-PAYMENT / PAYMENT-SIGNATURE proof ($0.003 USDC) for full detailed verdict.",
+                },
+            },
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
+                "verdict": {"type": "string", "enum": ["ALLOW", "REVIEW", "BLOCK"]},
+                "risk_score": {"type": "integer"},
+                "reasons_count": {"type": "integer"},
+                "reasons": {"type": "array", "items": {"type": "object"}},
+                "upgrade_via_x402": {"type": "object"},
+                "error": {"type": "string"},
+            },
+            "required": ["mode"],
+        },
+    },
+    {
         "name": "route_a2a_agents",
         "title": "Route & Rank Verified A2A/MCP Agents",
         "description": (
-            "Rank live verified A2A, MCP, and x402 agents for a task. Returns a free top-1 preview "
-            "or full ranked results when a valid x402_payment header is supplied."
+            "Search and rank live, online A2A, MCP, and x402 agents that match a specific task "
+            "or capability query, scored by skill relevance, latency, reputation, and price ceiling. "
+            "Use when choosing the best external agent for a concrete task. Do NOT use for global "
+            "index counts or browsing the full live directory (call get_agent_index_stats instead). "
+            "Returns a free top-1 recommendation teaser by default, or full ranked top-5 results "
+            "when x402_payment ($0.005 USDC) is supplied."
         ),
         "annotations": {
             "title": "Route & Rank Verified A2A/MCP Agents",
@@ -32,32 +284,55 @@ TOOLS_SPEC: list[dict[str, Any]] = [
         },
         "inputSchema": {
             "type": "object",
+            "additionalProperties": False,
             "properties": {
                 "query": {
                     "type": "string",
-                    "description": "Task or skill query (e.g. 'web scraping', 'security audit')",
+                    "minLength": 2,
+                    "maxLength": 256,
+                    "description": "Task, domain, or capability query (e.g. 'security audit', 'web scraping', 'DeFi oracle').",
                 },
                 "max_price_usd": {
                     "type": "number",
-                    "description": "Optional max price per call in USD",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "Optional maximum acceptable price per call in USD.",
                 },
                 "x402_payment": {
                     "type": "string",
-                    "description": "Optional Base64 x402 v2 X-PAYMENT proof to unlock full ranking",
+                    "maxLength": 8192,
+                    "description": "Optional Base64 x402 v2 X-PAYMENT / PAYMENT-SIGNATURE proof ($0.005 USDC) to unlock full top-5 ranking.",
                 },
             },
             "required": ["query"],
         },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
+                "query": {"type": "string"},
+                "evaluated_agents": {"type": "integer"},
+                "top_teaser": {"type": "array", "items": {"type": "object"}},
+                "recommendations": {"type": "array", "items": {"type": "object"}},
+                "upgrade_via_x402": {"type": "object"},
+                "error": {"type": "string"},
+            },
+            "required": ["mode"],
+        },
     },
     {
-        "name": "preview_live_agent_index",
-        "title": "Preview Live Agent Intelligence Index",
+        "name": "get_agent_index_stats",
+        "title": "Get Live Agent Index Statistics & Feed",
         "description": (
-            "Return live online agent count, 3 verified sample agents, and x402 v2 pricing "
-            "(Base, Arbitrum, Polygon, Solana USDC, TRON USDT) for the full intelligence feed."
+            "Return aggregate live online A2A/MCP/x402 agent counts, 3 verified sample endpoints, "
+            "and multi-chain x402 pricing (Base, Arbitrum, Polygon, Solana USDC, TRON USDT) for "
+            "exporting the complete live directory. Use when checking network coverage or fetching "
+            "the full agent index snapshot. Do NOT use to search or rank agents for a specific task "
+            "(call route_a2a_agents instead). Returns a free 3-agent summary by default, or the full "
+            "online agent directory when x402_payment ($0.01 USDC) is supplied."
         ),
         "annotations": {
-            "title": "Preview Live Agent Intelligence Index",
+            "title": "Get Live Agent Index Statistics & Feed",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -65,68 +340,26 @@ TOOLS_SPEC: list[dict[str, Any]] = [
         },
         "inputSchema": {
             "type": "object",
+            "additionalProperties": False,
             "properties": {
                 "x402_payment": {
                     "type": "string",
-                    "description": "Optional Base64 x402 v2 X-PAYMENT proof to unlock full feed",
+                    "maxLength": 8192,
+                    "description": "Optional Base64 x402 v2 X-PAYMENT / PAYMENT-SIGNATURE proof ($0.01 USDC) to unlock the full live directory.",
                 },
             },
         },
-    },
-    {
-        "name": "audit_agent_security_preview",
-        "title": "7-Dimension A2A & MCP Security Conformance Audit",
-        "description": (
-            "Preview the 7-dimension A2A/MCP security conformance audit (TLS, A2A v1.0, RFC 8785 JWS, "
-            "SSRF, RPC Hygiene, Prompt Injection, x402) or execute a full paid audit with x402_payment."
-        ),
-        "annotations": {
-            "title": "7-Dimension A2A & MCP Security Conformance Audit",
-            "readOnlyHint": True,
-            "destructiveHint": False,
-            "idempotentHint": True,
-            "openWorldHint": True,
-        },
-        "inputSchema": {
+        "outputSchema": {
             "type": "object",
             "properties": {
-                "url": {"type": "string", "description": "Target agent URL to audit"},
-                "x402_payment": {
-                    "type": "string",
-                    "description": "Optional Base64 x402 v2 X-PAYMENT proof to run full audit",
-                },
+                "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
+                "total_live_agents": {"type": "integer"},
+                "sample_agents": {"type": "array", "items": {"type": "object"}},
+                "agents": {"type": "array", "items": {"type": "object"}},
+                "upgrade_via_x402": {"type": "object"},
+                "error": {"type": "string"},
             },
-            "required": ["url"],
-        },
-    },
-    {
-        "name": "scan_mcp_tool_poisoning",
-        "title": "Scan Remote MCP Server for Tool-Poisoning & Prompt Injection",
-        "description": (
-            "Scan a remote MCP server's tools/list for tool-poisoning, hidden prompt-injection directives, "
-            "credential exfiltration, Unicode stego, and unsafe execution schemas ($0.008 USDC via x402, "
-            "free preview without payment)."
-        ),
-        "annotations": {
-            "title": "Scan Remote MCP Server for Tool-Poisoning & Prompt Injection",
-            "readOnlyHint": True,
-            "destructiveHint": False,
-            "idempotentHint": True,
-            "openWorldHint": True,
-        },
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "url": {
-                    "type": "string",
-                    "description": "Target remote MCP server URL (e.g. https://example.com/mcp)",
-                },
-                "x402_payment": {
-                    "type": "string",
-                    "description": "Optional Base64 x402 v2 X-PAYMENT proof ($0.008 USDC) to run full live scan",
-                },
-            },
-            "required": ["url"],
+            "required": ["mode"],
         },
     },
 ]

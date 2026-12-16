@@ -13,7 +13,7 @@ All 4 endpoints are cryptographically domain-verified (`dev.mcpshield/*`) in the
 
 | Registry ID | Streamable-HTTP MCP Endpoint | Primary Capability |
 | --- | --- | --- |
-| `dev.mcpshield/mcpshield` | `https://mcpshield.dev/mcp` | MCP Tool-Poisoning Sanitizer (`scan_mcp_tool_poisoning`), 7D Security Audit (`audit_agent_security_preview`), Verified Agent Routing (`route_a2a_agents`) |
+| `dev.mcpshield/mcpshield` | `https://mcpshield.dev/mcp` | 6 TDQS A-tier tools (`scan_mcp_tool_poisoning`, `sanitize_web_markdown`, `audit_agent_conformance`, `verify_x402_payment`, `route_a2a_agents`, `get_agent_index_stats`) |
 | `dev.mcpshield/shield` | `https://mcpshield.dev/agents/shield/mcp` | 7-Dimension A2A/MCP Security Audit (TLS, A2A v1.0, RFC 8785 JWS, SSRF, RPC Hygiene, Prompt Injection, x402) + Free Dynamic SVG Trust Badge |
 | `dev.mcpshield/cleanfetch` | `https://mcpshield.dev/agents/cleanfetch/mcp` | SSRF-Hardened Web-to-Markdown Reader + Prompt-Injection & PII Sanitizer (`$0.002 USDC`) |
 | `dev.mcpshield/payguard` | `https://mcpshield.dev/agents/payguard/mcp` | Pre-Payment `x402` Invoice, Token Contract & Counterparty Risk Verdict `ALLOW / REVIEW / BLOCK` (`$0.003 USDC`) |
@@ -67,6 +67,7 @@ python3 mcpshield_mcp.py --preview-scan https://example.com/mcp
 
 ## Machine-Readable Discovery & Coinbase `x402` Bazaar
 
+- **Public Overview & Connector Guide:** `https://mcpshield.dev/about`
 - **MCP Discovery Manifest:** `https://mcpshield.dev/.well-known/mcp.json`
 - **Signed A2A Agent Card (RFC 8785 JWS Ed25519):** `https://mcpshield.dev/.well-known/agent-card.json`
 - **Coinbase `x402` Bazaar Feed (`/discovery/resources`):** `https://mcpshield.dev/api/x402/bazaar`

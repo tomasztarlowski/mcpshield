@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile & verify STDIO MCP bridge
+        run: |
+          python3 -m py_compile mcpshield_mcp.py
+          python3 - <<'PY'
+          import json, subprocess, sys
+          reqs = [
+              {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+              {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+          ]
+          proc = subprocess.run(
+              [sys.executable, "mcpshield_mcp.py"],
+              input="\n".join(json.dumps(r) for r in reqs) + "\n",
+              text=True,
+              capture_output=True,
+              check=True,
+          )
+          lines = [json.loads(l) for l in proc.stdout.strip().splitlines()]
+          assert lines[0]["result"]["serverInfo"]["version"] == "1.0.2"
+          tools = lines[1]["result"]["tools"]
+          assert len(tools) == 6, f"expected 6 tools, got {len(tools)}"
+          for t in tools:
+              assert t.get("annotations", {}).get("readOnlyHint") is True
+              assert isinstance(t.get("outputSchema"), dict)
+              assert "Do NOT use" in t.get("description", "")
+          print("CI STDIO VERIFICATION OK (6 TDQS tools)")
+          PY
