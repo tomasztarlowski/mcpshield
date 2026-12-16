@@ -1,33 +1,34 @@
 # MCPShield (`mcpshield.dev`)
 
-[![Secured by MCPShield](https://mcpshield.dev/agents/shield/badge.svg?url=https://mcpshield.dev)](https://mcpshield.dev/llms.txt)
-[![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-dev.mcpshield%2F*-2563eb)](https://registry.modelcontextprotocol.io/?q=dev.mcpshield)
+[![MCPShield 7D Trust Badge](https://mcpshield.dev/agents/shield/badge.svg?url=https://mcpshield.dev)](https://mcpshield.dev/about)
+[![MCPShield RFC 8785 Notary Seal](https://mcpshield.dev/agents/jws-notary/seal.svg?url=https://mcpshield.dev)](https://mcpshield.dev/about)
+[![MCPShield Canary Drift Watchdog](https://mcpshield.dev/agents/canary/badge.svg?url=https://mcpshield.dev/mcp)](https://mcpshield.dev/about)
+
+[![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-6%20Verified%20Servers-2563eb)](https://registry.modelcontextprotocol.io/?q=dev.mcpshield)
+[![Glama Score](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield/badges/score.svg)](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![tomasztarlowski/mcpshield MCP server](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield/badges/score.svg)](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield)
 
-**MCPShield** is a live **MCP Tool-Poisoning Sanitizer**, **7-Dimension A2A/MCP Security Conformance Auditor**, **SSRF-Safe Web-to-Markdown Reader**, **Pre-Payment `x402` Risk Guard**, and **Verified 700+ Agent Routing Oracle** — available directly via Streamable-HTTP MCP or locally via this zero-dependency Python STDIO bridge.
+**MCPShield** is a live, stateless, SSRF-hardened **MCP Tool-Poisoning Sanitizer**, **7-Dimension A2A/MCP Security Conformance Auditor**, **RFC 8785 Ed25519 JWS Notary**, **Canary Rug-Pull & Schema-Drift Watchdog**, **SSRF-Safe Web-to-Markdown Sanitizer**, **Pre-Payment `x402` Risk Guard**, and **Verified 3,900+ Agent Routing Oracle**.
 
-## Official MCP Registry & Commercial Fleet
+- **Interactive Live Scanner, SVG Badge Studio & Self-Serve `x402 v2` Checkout:** [https://mcpshield.dev/about](https://mcpshield.dev/about)
+- **Glama Verified Connector (`Grade A · 4.6/5.0`):** [Glama MCP Connectors](https://glama.ai/mcp/connectors/dev.mcpshield/mcpshield) · [Glama MCP Servers](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield) · [Glama MCP Inspector](https://glama.ai/mcp/inspector)
 
-All 4 endpoints are cryptographically domain-verified (`dev.mcpshield/*`) in the [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=dev.mcpshield):
+## Official MCP Registry & 6-Server Commercial Fleet (`dev.mcpshield/*`)
 
-| Registry ID | Streamable-HTTP MCP Endpoint | Primary Capability |
+All **6** remote endpoints are cryptographically domain-verified (`dev.mcpshield/*`) in the [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=dev.mcpshield):
+
+| Registry ID | Streamable-HTTP MCP Endpoint | Primary Capability & `x402 v2` Price |
 | --- | --- | --- |
-| `dev.mcpshield/mcpshield` | `https://mcpshield.dev/mcp` | 6 TDQS A-tier tools (`scan_mcp_tool_poisoning`, `sanitize_web_markdown`, `audit_agent_conformance`, `verify_x402_payment`, `route_a2a_agents`, `get_agent_index_stats`) |
-| `dev.mcpshield/shield` | `https://mcpshield.dev/agents/shield/mcp` | 7-Dimension A2A/MCP Security Audit (TLS, A2A v1.0, RFC 8785 JWS, SSRF, RPC Hygiene, Prompt Injection, x402) + Free Dynamic SVG Trust Badge |
+| `dev.mcpshield/mcpshield` | `https://mcpshield.dev/mcp` | Unified 6-tool TDQS Grade-A hub (`scan_mcp_tool_poisoning`, `sanitize_web_markdown`, `audit_agent_conformance`, `verify_x402_payment`, `route_a2a_agents`, `get_agent_index_stats`) |
+| `dev.mcpshield/shield` | `https://mcpshield.dev/agents/shield/mcp` | 7-Dimension A2A/MCP Security Conformance Audit + Free Dynamic SVG Trust Badge (`$0.01 USDC`) |
 | `dev.mcpshield/cleanfetch` | `https://mcpshield.dev/agents/cleanfetch/mcp` | SSRF-Hardened Web-to-Markdown Reader + Prompt-Injection & PII Sanitizer (`$0.002 USDC`) |
-| `dev.mcpshield/payguard` | `https://mcpshield.dev/agents/payguard/mcp` | Pre-Payment `x402` Invoice, Token Contract & Counterparty Risk Verdict `ALLOW / REVIEW / BLOCK` (`$0.003 USDC`) |
-
-## Try Online on Glama MCP Directory & Inspector
-
-You can browse MCPShield's tools, inspect schemas, and test the live server online before installing via the [Glama MCP Server Directory](https://glama.ai/mcp/connectors/dev.mcpshield/mcpshield) and [Glama MCP Inspector](https://glama.ai/mcp/inspector):
-
-- Browse MCPShield's live tools and schema definitions on [Glama MCP Servers](https://glama.ai/mcp/connectors/dev.mcpshield/mcpshield)
-- Test `https://mcpshield.dev/mcp` interactively in your browser using [MCP Inspector](https://glama.ai/mcp/inspector)
+| `dev.mcpshield/payguard` | `https://mcpshield.dev/agents/payguard/mcp` | Pre-Payment `x402` Invoice, Wallet & Counterparty Risk Verdict `ALLOW / REVIEW / BLOCK` (`$0.003 USDC`) |
+| `dev.mcpshield/jws-notary` | `https://mcpshield.dev/agents/jws-notary/mcp` | RFC 8785 JCS Agent Card Notary, Ed25519 Trust Certificate & Free SVG Seal (`$0.005 USDC`) |
+| `dev.mcpshield/canary` | `https://mcpshield.dev/agents/canary/mcp` | SLA & MCP/A2A Schema-Drift / Post-Audit Rug-Pull Watchdog + Free SVG Badge (`$0.004 USDC`) |
 
 ## Quick Start
 
-### Option 1: Direct Remote Streamable-HTTP (Cursor, Windsurf, Claude, MCP Clients)
+### Option 1: Direct Remote Streamable-HTTP (Cursor, Windsurf, Claude Code, MCP Clients)
 
 ```json
 {
@@ -40,14 +41,12 @@ You can browse MCPShield's tools, inspect schemas, and test the live server onli
 }
 ```
 
-### Option 2: Local Zero-Dependency STDIO Bridge
+### Option 2: Local Zero-Dependency STDIO Bridge (Claude Desktop)
 
 ```bash
 pip install git+https://github.com/tomasztarlowski/mcpshield.git
 mcpshield-mcp
 ```
-
-Or add to `claude_desktop_config.json`:
 
 ```json
 {
@@ -59,24 +58,55 @@ Or add to `claude_desktop_config.json`:
 }
 ```
 
-### Free CLI Preview Scan
+### Option 3: GitHub Actions CI Security Gate (Free Live Preview)
 
-```bash
-python3 mcpshield_mcp.py --preview-scan https://example.com/mcp
+Scan your remote MCP server for tool poisoning on every pull request:
+
+```yaml
+- name: MCPShield Tool-Poisoning Gate
+  run: |
+    RES=$(curl -fsSL "https://mcpshield.dev/api/x402/mcp-sanitize?url=https://your-server.example/mcp&preview=1")
+    echo "$RES" | jq .live_teaser
+    test "$(echo "$RES" | jq -r '.live_teaser.verdict')" = "SAFE"
+```
+
+### Option 4: Programmatic `x402 v2` Paid Unlock (Python)
+
+```python
+import base64, json, urllib.request
+
+proof = base64.b64encode(json.dumps({
+    "x402Version": 2,
+    "scheme": "exact",
+    "network": "eip155:8453",  # Base Mainnet USDC (also supports Arbitrum, Polygon, Solana, TRON)
+    "amount": "8000",          # $0.008 USDC
+    "buyer": "my-ci-agent",
+    "payload": {"txHash": "0xYOUR_ONCHAIN_USDC_TX_HASH"},
+}).encode()).decode()
+
+req = urllib.request.Request(
+    "https://mcpshield.dev/api/x402/mcp-sanitize?url=https://your-server.example/mcp",
+    headers={"X-PAYMENT": proof, "Accept": "application/json"},
+)
+print(urllib.request.urlopen(req).read().decode())
+```
+
+## Free Dynamic SVG Badges for Your Agent README
+
+Embed live, auto-updating security badges directly in your GitHub README (or customize them visually at [mcpshield.dev/about](https://mcpshield.dev/about#badges)):
+
+```markdown
+[![MCPShield 7D Trust Badge](https://mcpshield.dev/agents/shield/badge.svg?url=https://your-agent.example)](https://mcpshield.dev/about)
+[![MCPShield RFC 8785 Notary Seal](https://mcpshield.dev/agents/jws-notary/seal.svg?url=https://your-agent.example)](https://mcpshield.dev/about)
+[![MCPShield Canary Drift Watchdog](https://mcpshield.dev/agents/canary/badge.svg?url=https://your-agent.example/mcp)](https://mcpshield.dev/about)
 ```
 
 ## Machine-Readable Discovery & Coinbase `x402` Bazaar
 
-- **Public Overview & Connector Guide:** `https://mcpshield.dev/about`
+- **Interactive Scanner & Checkout:** `https://mcpshield.dev/about`
 - **MCP Discovery Manifest:** `https://mcpshield.dev/.well-known/mcp.json`
 - **Signed A2A Agent Card (RFC 8785 JWS Ed25519):** `https://mcpshield.dev/.well-known/agent-card.json`
-- **Coinbase `x402` Bazaar Feed (`/discovery/resources`):** `https://mcpshield.dev/api/x402/bazaar`
+- **Coinbase `x402` Bazaar Discovery Feed:** `https://mcpshield.dev/api/x402/bazaar`
 - **Multi-Chain `x402` Pricing (Base, Arbitrum, Polygon, Solana USDC, TRON USDT):** `https://mcpshield.dev/api/x402/pricing`
 - **Privacy Policy:** `https://mcpshield.dev/privacy`
 - **Full Machine Guide:** `https://mcpshield.dev/llms.txt`
-
-## Free Dynamic Trust Badge for Your Agent README
-
-```markdown
-[![Secured by MCPShield](https://mcpshield.dev/agents/shield/badge.svg?url=https://your-agent.example)](https://mcpshield.dev/llms.txt)
-```
