@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.0 (2026-12-16)
+- **Official GitHub Action (`uses: tomasztarlowski/mcpshield@v1`):** Zero-dependency CI Security Gate with `--ci-gate`, `--mode {mcp-sanitize,audit,tdqs,full-cert}`, `--min-score`, native **SARIF 2.1.0** export (`--sarif-out`), and automatic GitHub Job Summary + SVG Trust Badges.
+- **9 Official MCP Registry Servers (`dev.mcpshield/*`):** Added **`dev.mcpshield/schema-bridge`** (A2A <-> MCP Translator, `$0.002`), **`dev.mcpshield/tdqs-optimizer`** (TDQS Grade-A Auto-Fixer + SVG Badge, `$0.006`), and **`dev.mcpshield/egress-firewall`** (Outbound Secret & PII DLP Judge, `$0.005`).
+- **5-in-1 Full Certification Bundle (`/api/x402/full-certification`, `$0.025 USDC`):** Runs 7D Audit + MCP Sanitizer + TDQS Optimizer + RFC 8785 JWS Notary + Canary Drift concurrently (`$0.033` standalone value) with RFC 8785 Master SHA-256.
+- **SEO Live Trust Directory (`https://mcpshield.dev/directory`) & 500+ Individual Agent Security Profiles (`/directory/agent/{slug}`)** with Schema.org JSON-LD and 4 dynamic SVG badges per agent.
+
 ## v1.0.3 (2026-12-16)
 - Added 6th Official MCP Registry server: **`dev.mcpshield/canary`** (`Neuralese Canary` — SLA & MCP/A2A Schema-Drift / Rug-Pull Watchdog, `$0.004 USDC`, dynamic `/agents/canary/badge.svg`).
 - Added 5th Official MCP Registry server: **`dev.mcpshield/jws-notary`** (`Neuralese JWS Notary` — RFC 8785 JCS Agent Card Notary & Ed25519 Trust Seal, `$0.005 USDC`).

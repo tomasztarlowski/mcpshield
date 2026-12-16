@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcpshield-mcp"
-version = "1.0.2"
+version = "1.1.0"
 description = "Local STDIO-to-Streamable-HTTP MCP bridge and CLI for MCPShield (https://mcpshield.dev)"
 readme = "README.md"
 license = {text = "MIT"}

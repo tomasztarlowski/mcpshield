@@ -4,7 +4,7 @@
   "title": "MCPShield — MCP Tool-Poisoning Sanitizer, 7D Security Auditor & x402 Routing Oracle",
   "description": "MCP tool-poisoning sanitizer, 7D A2A/MCP security auditor, and 700+ agent x402 routing oracle.",
   "websiteUrl": "https://mcpshield.dev/about",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "icons": [
     {
       "src": "https://mcpshield.dev/icon.png",

@@ -30,7 +30,7 @@ jobs:
               check=True,
           )
           lines = [json.loads(l) for l in proc.stdout.strip().splitlines()]
-          assert lines[0]["result"]["serverInfo"]["version"] == "1.0.2"
+          assert lines[0]["result"]["serverInfo"]["version"] == "1.1.0"
           tools = lines[1]["result"]["tools"]
           assert len(tools) == 6, f"expected 6 tools, got {len(tools)}"
           for t in tools:
@@ -39,3 +39,7 @@ jobs:
               assert "Do NOT use" in t.get("description", "")
           print("CI STDIO VERIFICATION OK (6 TDQS tools)")
           PY
+      - name: Dogfood MCPShield CI Security Gate & SARIF 2.1.0
+        run: |
+          python3 mcpshield_mcp.py --ci-gate https://mcpshield.dev/mcp --mode mcp-sanitize --min-score 90 --sarif-out mcpshield.sarif --summary-out summary.md
+          python3 -c 'import json; d=json.load(open("mcpshield.sarif")); assert d["version"]=="2.1.0"; print("SARIF_210_OK")'

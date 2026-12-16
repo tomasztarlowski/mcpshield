@@ -12,7 +12,7 @@ import urllib.request
 from typing import Any
 
 DEFAULT_ENDPOINT = os.getenv("MCPSHIELD_ENDPOINT", "https://mcpshield.dev/mcp")
-SERVER_VERSION = "1.0.2"
+SERVER_VERSION = "1.1.0"
 PROTOCOL_VERSION = "2025-03-26"
 
 TOOLS_SPEC: list[dict[str, Any]] = [
@@ -446,9 +446,179 @@ def run_preview_scan(target_url: str, base_url: str = "https://mcpshield.dev") -
         print(resp.read().decode("utf-8"))
 
 
+def _fetch_json(url: str, headers: dict[str, str] | None = None, timeout: int = 25) -> dict[str, Any]:
+    hdrs = {"Accept": "application/json", "User-Agent": f"mcpshield-ci-gate/{SERVER_VERSION}"}
+    if headers:
+        hdrs.update(headers)
+    req = urllib.request.Request(url, headers=hdrs)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def run_ci_gate(
+    target_url: str,
+    *,
+    mode: str = "mcp-sanitize",
+    min_score: int = 80,
+    sarif_out: str | None = None,
+    summary_out: str | None = None,
+    x402_payment: str | None = None,
+    base_url: str = "https://mcpshield.dev",
+) -> int:
+    """Run MCPShield CI Security Gate, optionally writing SARIF 2.1.0 and GitHub Job Summary."""
+    base = base_url.rstrip("/")
+    mode_norm = (mode or "mcp-sanitize").strip().lower()
+    headers: dict[str, str] = {}
+    params: dict[str, str] = {"url": target_url}
+    if x402_payment and x402_payment.strip():
+        headers["X-PAYMENT"] = x402_payment.strip()
+    else:
+        params["preview"] = "1"
+
+    path_map = {
+        "mcp-sanitize": "/api/x402/mcp-sanitize",
+        "audit": "/api/x402/audit",
+        "tdqs": "/agents/tdqs-optimizer/analyze",
+        "full-cert": "/api/x402/full-certification",
+    }
+    if mode_norm not in path_map:
+        print(f"Unsupported --mode: {mode_norm}", file=sys.stderr)
+        return 2
+
+    query_url = f"{base}{path_map[mode_norm]}?{urllib.parse.urlencode(params)}"
+    data = _fetch_json(query_url, headers=headers)
+
+    score = 0
+    grade = "N/A"
+    verdict = "UNKNOWN"
+    findings_count = 0
+
+    if mode_norm == "mcp-sanitize":
+        src = data.get("report") if isinstance(data.get("report"), dict) else (data.get("live_teaser") or data)
+        score = int(round(float(src.get("trust_score", data.get("trust_score", 0)) or 0)))
+        grade = str(src.get("grade") or data.get("grade") or "N/A")
+        verdict = str(src.get("verdict") or data.get("verdict") or "UNKNOWN")
+        findings_count = int(src.get("findings_count", len(src.get("findings") or [])) or 0)
+    elif mode_norm == "audit":
+        src = data.get("report") if isinstance(data.get("report"), dict) else (data.get("live_teaser") or data)
+        score = int(round(float(src.get("score", data.get("score", 0)) or 0)))
+        grade = str(src.get("grade") or data.get("grade") or "N/A")
+        verdict = str(src.get("verdict") or data.get("verdict") or "UNKNOWN")
+        findings_count = int(src.get("findings_count", len(src.get("findings") or [])) or 0)
+    elif mode_norm == "tdqs":
+        src = data.get("report") if isinstance(data.get("report"), dict) else data
+        tdqs_val = float(src.get("average_tdqs", 0.0) or 0.0)
+        score = int(round((tdqs_val / 5.0) * 100.0))
+        grade = str(src.get("grade") or "N/A")
+        verdict = "PASS" if score >= min_score else "REVIEW"
+        findings_count = int(src.get("defects_count", 0) or 0)
+    else:
+        dossier = data.get("dossier") if isinstance(data.get("dossier"), dict) else {}
+        if dossier:
+            a7 = dossier.get("audit_7d") or {}
+            ms = dossier.get("mcp_sanitizer") or {}
+            s1 = float(a7.get("score", 100) or 100)
+            s2 = float(ms.get("trust_score", 100) or 100)
+            score = int(round(min(s1, s2)))
+            grade = str(ms.get("grade") or a7.get("grade") or "A")
+            verdict = "BLOCK" if str(ms.get("verdict") or "") == "BLOCK" else ("PASS" if score >= min_score else "REVIEW")
+            findings_count = len(a7.get("findings") or []) + len(ms.get("findings") or [])
+        else:
+            score = 100
+            grade = "PREVIEW"
+            verdict = "PREVIEW_READY"
+            findings_count = 0
+
+    if sarif_out:
+        sarif_doc: dict[str, Any]
+        if mode_norm in {"mcp-sanitize", "audit"}:
+            s_params = dict(params)
+            s_params["format"] = "sarif"
+            sarif_url = f"{base}{path_map[mode_norm]}?{urllib.parse.urlencode(s_params)}"
+            sarif_doc = _fetch_json(sarif_url, headers=headers)
+        else:
+            results = []
+            if findings_count > 0 or verdict == "BLOCK":
+                results.append(
+                    {
+                        "ruleId": f"MCPSHIELD_{mode_norm.upper()}",
+                        "level": "error" if verdict == "BLOCK" else "warning",
+                        "message": {"text": f"MCPShield {mode_norm}: score={score}/100 ({grade}, {verdict}), findings={findings_count}"},
+                        "locations": [{"physicalLocation": {"artifactLocation": {"uri": target_url}}}],
+                    }
+                )
+            sarif_doc = {
+                "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+                "version": "2.1.0",
+                "runs": [
+                    {
+                        "tool": {
+                            "driver": {
+                                "name": f"MCPShield ({mode_norm})",
+                                "version": SERVER_VERSION,
+                                "informationUri": f"{base}/about",
+                                "rules": [],
+                            }
+                        },
+                        "results": results,
+                    }
+                ],
+            }
+        with open(sarif_out, "w", encoding="utf-8") as fh:
+            json.dump(sarif_doc, fh, indent=2)
+
+    q_enc = urllib.parse.quote(target_url, safe="")
+    summary_md = "\n".join(
+        [
+            f"### MCPShield Security Gate (`{mode_norm}`)",
+            "",
+            f"[![MCPShield 7D Trust Badge]({base}/agents/shield/badge.svg?url={q_enc})]({base}/about)",
+            "",
+            "| Metric | Value |",
+            "| --- | --- |",
+            f"| **Target URL** | `{target_url}` |",
+            f"| **Score** | `{score}/100` (min `{min_score}`) |",
+            f"| **Grade** | `{grade}` |",
+            f"| **Verdict** | `{verdict}` |",
+            f"| **Findings** | `{findings_count}` |",
+            "",
+            f"[Open Live Scanner & Badges]({base}/about?url={q_enc}&mode={mode_norm}#scanner) · [Live Trust Directory]({base}/directory)",
+            "",
+        ]
+    )
+    if summary_out:
+        with open(summary_out, "w", encoding="utf-8") as fh:
+            fh.write(summary_md)
+    gh_summary = os.getenv("GITHUB_STEP_SUMMARY")
+    if gh_summary:
+        with open(gh_summary, "a", encoding="utf-8") as fh:
+            fh.write(summary_md + "\n")
+
+    gh_output = os.getenv("GITHUB_OUTPUT")
+    if gh_output:
+        with open(gh_output, "a", encoding="utf-8") as fh:
+            fh.write(f"score={score}\n")
+            fh.write(f"grade={grade}\n")
+            fh.write(f"verdict={verdict}\n")
+            fh.write(f"findings-count={findings_count}\n")
+
+    result_obj = {
+        "target_url": target_url,
+        "mode": mode_norm,
+        "score": score,
+        "min_score": min_score,
+        "grade": grade,
+        "verdict": verdict,
+        "findings_count": findings_count,
+        "passed": (score >= min_score and verdict != "BLOCK"),
+    }
+    print(json.dumps(result_obj, indent=2))
+    return 0 if result_obj["passed"] else 1
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="MCPShield STDIO-to-Streamable-HTTP MCP bridge & CLI (https://mcpshield.dev)"
+        description="MCPShield STDIO-to-Streamable-HTTP MCP bridge, CLI & CI Security Gate (https://mcpshield.dev)"
     )
     parser.add_argument(
         "--endpoint",
@@ -460,8 +630,51 @@ def main() -> None:
         metavar="MCP_URL",
         help="Run a free MCP Tool-Poisoning Sanitizer preview against a remote MCP URL",
     )
+    parser.add_argument(
+        "--ci-gate",
+        metavar="TARGET_URL",
+        help="Run CI security gate against a public MCP/A2A endpoint (exits non-zero if below --min-score or BLOCK)",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["mcp-sanitize", "audit", "tdqs", "full-cert"],
+        default="mcp-sanitize",
+        help="Security gate scan mode (default: mcp-sanitize)",
+    )
+    parser.add_argument(
+        "--min-score",
+        type=int,
+        default=80,
+        help="Minimum passing score 0-100 (default: 80)",
+    )
+    parser.add_argument(
+        "--sarif-out",
+        metavar="PATH",
+        help="Optional output path for SARIF 2.1.0 report",
+    )
+    parser.add_argument(
+        "--summary-out",
+        metavar="PATH",
+        help="Optional output path for Markdown summary",
+    )
+    parser.add_argument(
+        "--x402-payment",
+        default=os.getenv("MCPSHIELD_X402_PAYMENT", ""),
+        help="Optional Base64 x402 v2 X-PAYMENT header for full deep scan unlock",
+    )
     args = parser.parse_args()
-    if args.preview_scan:
+    if args.ci_gate:
+        sys.exit(
+            run_ci_gate(
+                args.ci_gate,
+                mode=args.mode,
+                min_score=args.min_score,
+                sarif_out=args.sarif_out,
+                summary_out=args.summary_out,
+                x402_payment=args.x402_payment or None,
+            )
+        )
+    elif args.preview_scan:
         run_preview_scan(args.preview_scan)
     else:
         run_stdio_bridge(args.endpoint)

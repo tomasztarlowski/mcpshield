@@ -3,19 +3,22 @@
 [![MCPShield 7D Trust Badge](https://mcpshield.dev/agents/shield/badge.svg?url=https://mcpshield.dev)](https://mcpshield.dev/about)
 [![MCPShield RFC 8785 Notary Seal](https://mcpshield.dev/agents/jws-notary/seal.svg?url=https://mcpshield.dev)](https://mcpshield.dev/about)
 [![MCPShield Canary Drift Watchdog](https://mcpshield.dev/agents/canary/badge.svg?url=https://mcpshield.dev/mcp)](https://mcpshield.dev/about)
+[![MCPShield TDQS Grade](https://mcpshield.dev/agents/tdqs-optimizer/badge.svg?url=https://mcpshield.dev/mcp)](https://mcpshield.dev/about)
 
-[![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-6%20Verified%20Servers-2563eb)](https://registry.modelcontextprotocol.io/?q=dev.mcpshield)
+[![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-9%20Verified%20Servers-2563eb)](https://registry.modelcontextprotocol.io/?q=dev.mcpshield)
 [![Glama Score](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield/badges/score.svg)](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **MCPShield** is a live, stateless, SSRF-hardened **MCP Tool-Poisoning Sanitizer**, **7-Dimension A2A/MCP Security Conformance Auditor**, **RFC 8785 Ed25519 JWS Notary**, **Canary Rug-Pull & Schema-Drift Watchdog**, **SSRF-Safe Web-to-Markdown Sanitizer**, **Pre-Payment `x402` Risk Guard**, and **Verified 3,900+ Agent Routing Oracle**.
 
 - **Interactive Live Scanner, SVG Badge Studio & Self-Serve `x402 v2` Checkout:** [https://mcpshield.dev/about](https://mcpshield.dev/about)
+- **Live Public Trust Directory (3,800+ MCP & A2A Agents + Individual Security Profiles):** [https://mcpshield.dev/directory](https://mcpshield.dev/directory)
+- **5-in-1 Full Certification Bundle (`$0.025 USDC`):** `https://mcpshield.dev/api/x402/full-certification?url=https://your-server.example/mcp&preview=1`
 - **Glama Verified Connector (`Grade A · 4.6/5.0`):** [Glama MCP Connectors](https://glama.ai/mcp/connectors/dev.mcpshield/mcpshield) · [Glama MCP Servers](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield) · [Glama MCP Inspector](https://glama.ai/mcp/inspector)
 
-## Official MCP Registry & 6-Server Commercial Fleet (`dev.mcpshield/*`)
+## Official MCP Registry & 9-Server Commercial Fleet (`dev.mcpshield/*`)
 
-All **6** remote endpoints are cryptographically domain-verified (`dev.mcpshield/*`) in the [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=dev.mcpshield):
+All **9** remote endpoints are cryptographically domain-verified (`dev.mcpshield/*`) in the [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=dev.mcpshield):
 
 | Registry ID | Streamable-HTTP MCP Endpoint | Primary Capability & `x402 v2` Price |
 | --- | --- | --- |
@@ -25,6 +28,9 @@ All **6** remote endpoints are cryptographically domain-verified (`dev.mcpshield
 | `dev.mcpshield/payguard` | `https://mcpshield.dev/agents/payguard/mcp` | Pre-Payment `x402` Invoice, Wallet & Counterparty Risk Verdict `ALLOW / REVIEW / BLOCK` (`$0.003 USDC`) |
 | `dev.mcpshield/jws-notary` | `https://mcpshield.dev/agents/jws-notary/mcp` | RFC 8785 JCS Agent Card Notary, Ed25519 Trust Certificate & Free SVG Seal (`$0.005 USDC`) |
 | `dev.mcpshield/canary` | `https://mcpshield.dev/agents/canary/mcp` | SLA & MCP/A2A Schema-Drift / Post-Audit Rug-Pull Watchdog + Free SVG Badge (`$0.004 USDC`) |
+| `dev.mcpshield/schema-bridge` | `https://mcpshield.dev/agents/schema-bridge/mcp` | Bidirectional A2A Agent Card <-> MCP JSON Schema Protocol Translator (`$0.002 USDC`) |
+| `dev.mcpshield/tdqs-optimizer` | `https://mcpshield.dev/agents/tdqs-optimizer/mcp` | MCP Tool Quality (TDQS 0.0-5.0) Grade-A Auto-Fixer + Free SVG Badge (`$0.006 USDC`) |
+| `dev.mcpshield/egress-firewall` | `https://mcpshield.dev/agents/egress-firewall/mcp` | Outbound Secret, API Key, JWT & PII DLP Policy Judge (`$0.005 USDC`) |
 
 ## Quick Start
 
@@ -58,16 +64,18 @@ mcpshield-mcp
 }
 ```
 
-### Option 3: GitHub Actions CI Security Gate (Free Live Preview)
+### Option 3: Official GitHub Action CI Security Gate (`uses: tomasztarlowski/mcpshield@v1`)
 
-Scan your remote MCP server for tool poisoning on every pull request:
+Gate every pull request with live tool-poisoning detection, native **SARIF 2.1.0** code scanning upload, and automatic Job Summaries:
 
 ```yaml
-- name: MCPShield Tool-Poisoning Gate
-  run: |
-    RES=$(curl -fsSL "https://mcpshield.dev/api/x402/mcp-sanitize?url=https://your-server.example/mcp&preview=1")
-    echo "$RES" | jq .live_teaser
-    test "$(echo "$RES" | jq -r '.live_teaser.verdict')" = "SAFE"
+- name: MCPShield Security Gate
+  uses: tomasztarlowski/mcpshield@v1
+  with:
+    target-url: https://your-server.example/mcp
+    mode: mcp-sanitize # mcp-sanitize | audit | tdqs | full-cert
+    min-score: 85
+    sarif-file: mcpshield.sarif
 ```
 
 ### Option 4: Programmatic `x402 v2` Paid Unlock (Python)

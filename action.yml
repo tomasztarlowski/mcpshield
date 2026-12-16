@@ -1,0 +1,56 @@
+name: "MCPShield — MCP & A2A Security Gate"
+description: "Scan remote MCP & A2A servers for tool-poisoning, prompt injection, 7D conformance, and TDQS quality with SARIF 2.1.0 & SVG badges."
+author: "MCPShield (mcpshield.dev)"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  target-url:
+    description: "Public HTTPS URL of the MCP or A2A server to scan"
+    required: true
+  mode:
+    description: "Scan mode: mcp-sanitize, audit, tdqs, or full-cert"
+    required: false
+    default: "mcp-sanitize"
+  min-score:
+    description: "Minimum passing security/quality score (0-100)"
+    required: false
+    default: "80"
+  sarif-file:
+    description: "Optional output path for SARIF 2.1.0 report (upload via github/codeql-action/upload-sarif)"
+    required: false
+    default: ""
+  x402-payment:
+    description: "Optional Base64 x402 v2 X-PAYMENT header for full deep scan unlock"
+    required: false
+    default: ""
+
+outputs:
+  score:
+    description: "Computed security or quality score (0-100)"
+    value: ${{ steps.gate.outputs.score }}
+  grade:
+    description: "Letter grade (A+, A, B, C, D)"
+    value: ${{ steps.gate.outputs.grade }}
+  verdict:
+    description: "Security verdict (SAFE, PASS_SECURITY_GATE, REVIEW, BLOCK)"
+    value: ${{ steps.gate.outputs.verdict }}
+  findings-count:
+    description: "Number of detected findings or TDQS defects"
+    value: ${{ steps.gate.outputs.findings-count }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run MCPShield CI Security Gate
+      id: gate
+      shell: bash
+      env:
+        MCPSHIELD_X402_PAYMENT: ${{ inputs.x402-payment }}
+      run: |
+        ARGS=(--ci-gate "${{ inputs.target-url }}" --mode "${{ inputs.mode }}" --min-score "${{ inputs.min-score }}")
+        if [ -n "${{ inputs.sarif-file }}" ]; then
+          ARGS+=(--sarif-out "${{ inputs.sarif-file }}")
+        fi
+        python3 "${{ github.action_path }}/mcpshield_mcp.py" "${ARGS[@]}"
