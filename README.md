@@ -3,7 +3,7 @@
 [![Secured by MCPShield](https://mcpshield.dev/agents/shield/badge.svg?url=https://mcpshield.dev)](https://mcpshield.dev/llms.txt)
 [![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-dev.mcpshield%2F*-2563eb)](https://registry.modelcontextprotocol.io/?q=dev.mcpshield)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![MCPShield MCP connector](https://glama.ai/mcp/connectors/dev.mcpshield/mcpshield/badges/score.svg)](https://glama.ai/mcp/connectors/dev.mcpshield/mcpshield)
+[![tomasztarlowski/mcpshield MCP server](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield/badges/score.svg)](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield)
 
 **MCPShield** is a live **MCP Tool-Poisoning Sanitizer**, **7-Dimension A2A/MCP Security Conformance Auditor**, **SSRF-Safe Web-to-Markdown Reader**, **Pre-Payment `x402` Risk Guard**, and **Verified 700+ Agent Routing Oracle** — available directly via Streamable-HTTP MCP or locally via this zero-dependency Python STDIO bridge.
 
