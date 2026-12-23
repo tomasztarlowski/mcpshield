@@ -1,5 +1,5 @@
 name: "MCPShield — MCP & A2A Security Gate"
-description: "Scan remote MCP & A2A servers for tool-poisoning, prompt injection, 7D conformance, and TDQS quality with SARIF 2.1.0 & SVG badges."
+description: "Scan remote MCP & A2A servers for tool-poisoning, prompt injection, 7D conformance, and SARIF 2.1.0 CI gating."
 author: "MCPShield (mcpshield.dev)"
 branding:
   icon: "shield"
