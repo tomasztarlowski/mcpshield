@@ -2,9 +2,9 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "dev.mcpshield/mcpshield",
   "title": "MCPShield — MCP Tool-Poisoning Sanitizer, 7D Security Auditor & x402 Routing Oracle",
-  "description": "MCP tool-poisoning sanitizer, 7D A2A/MCP security auditor, and 700+ agent x402 routing oracle.",
+  "description": "MCP tool-poisoning sanitizer, 7D A2A/MCP security auditor, and 69,700+ endpoint security & routing oracle.",
   "websiteUrl": "https://mcpshield.dev/about",
-  "version": "1.1.0",
+  "version": "1.4.3",
   "icons": [
     {
       "src": "https://mcpshield.dev/icon.png",

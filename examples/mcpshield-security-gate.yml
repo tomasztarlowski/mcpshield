@@ -1,0 +1,29 @@
+name: MCPShield Security Gate
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * *'
+
+jobs:
+  mcpshield-audit:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+    steps:
+      - name: Scan MCP server & generate SARIF 2.1.0
+        env:
+          MCPSHIELD_API_KEY: ${{ secrets.MCPSHIELD_API_KEY }}
+          TARGET_MCP_URL: ${{ vars.TARGET_MCP_URL || 'https://mcpshield.dev/mcp' }}
+        run: |
+          python3 -m pip install --no-cache-dir mcpshield-dev
+          mcpshield scan "$TARGET_MCP_URL" \
+            --mode mcp-sanitize \
+            --min-score 80 \
+            --sarif mcpshield.sarif
+
+      - name: Upload SARIF to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: mcpshield.sarif

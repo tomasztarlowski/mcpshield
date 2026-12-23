@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.4.3 (2026-12-23)
+- **Official PyPI & npm Zero-Dependency CLI (`mcpshield-dev@1.4.3`) + TypeScript SDK:** Published zero-dependency Python 3.9+ CLI (`uvx mcpshield-dev` / `pip install mcpshield-dev`) and Node.js 18+ CLI & TypeScript/ESM SDK (`npx --yes mcpshield-dev`, full `node/index.d.ts` declarations) in `python/` and `node/`.
+- **2026 Empirical MCP & A2A Security Study (`docs/MCP_SECURITY_REPORT_2026.md`):** Responsibly disclosed analysis across **69,759** active public endpoints (`64,760` MCP servers + `4,999` A2A agents), **5,741** SHA-256 Canary baselines (`97.4%` unsigned), and **314** recorded drift/poisoning incidents (`227` live `DRIFT_DETECTED` mutations, `1` Ed25519 key rotation, `10` live MCP servers embedding literal `"do NOT tell the user"` instructions).
+- **Continuous Drift Monitoring & Threat Feed:** Added free daily drift monitoring (`/monitoring`), live threat & drift feed (`/threats`), free API keys (`25 scans/day + 1 monitored server`), and ready-to-copy SARIF 2.1.0 workflow (`examples/mcpshield-security-gate.yml`).
+
 ## v1.1.0 (2026-12-16)
 - **Official GitHub Action (`uses: tomasztarlowski/mcpshield@v1`):** Zero-dependency CI Security Gate with `--ci-gate`, `--mode {mcp-sanitize,audit,tdqs,full-cert}`, `--min-score`, native **SARIF 2.1.0** export (`--sarif-out`), and automatic GitHub Job Summary + SVG Trust Badges.
 - **9 Official MCP Registry Servers (`dev.mcpshield/*`):** Added **`dev.mcpshield/schema-bridge`** (A2A <-> MCP Translator, `$0.002`), **`dev.mcpshield/tdqs-optimizer`** (TDQS Grade-A Auto-Fixer + SVG Badge, `$0.006`), and **`dev.mcpshield/egress-firewall`** (Outbound Secret & PII DLP Judge, `$0.005`).

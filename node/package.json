@@ -1,0 +1,46 @@
+{
+  "name": "mcpshield-dev",
+  "version": "1.4.3",
+  "description": "Zero-dependency CLI, TypeScript SDK & CI/CD security scanner for MCP servers and A2A agents (tool-poisoning, SSRF, schema rug-pulls, SARIF 2.1.0).",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "sideEffects": false,
+  "bin": {
+    "mcpshield-dev": "bin/mcpshield.js",
+    "mcpshield": "bin/mcpshield.js"
+  },
+  "files": [
+    "bin/mcpshield.js",
+    "index.js",
+    "index.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "a2a",
+    "security",
+    "tool-poisoning",
+    "sarif",
+    "cli",
+    "sdk",
+    "ai-agents"
+  ],
+  "homepage": "https://mcpshield.dev/cli",
+  "bugs": {
+    "url": "https://mcpshield.dev/dashboard#support",
+    "email": "support@mcpshield.dev"
+  },
+  "author": "MCPShield <support@mcpshield.dev>",
+  "license": "MIT"
+}
