@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcpshield-dev"
-version = "1.4.3"
+version = "1.4.13"
 description = "CLI & CI/CD security scanner for MCP servers and A2A agents (tool-poisoning, SSRF, schema rug-pulls, SARIF 2.1.0)."
 readme = "README.md"
 authors = [{name = "MCPShield", email = "support@mcpshield.dev"}]
@@ -22,6 +22,9 @@ classifiers = [
 [project.urls]
 Homepage = "https://mcpshield.dev"
 Documentation = "https://mcpshield.dev/cli"
+Repository = "https://github.com/tomasztarlowski/mcpshield"
+Issues = "https://github.com/tomasztarlowski/mcpshield/issues"
+"Security Report" = "https://github.com/tomasztarlowski/mcpshield/blob/main/docs/MCP_SECURITY_REPORT_2026.md"
 
 [project.scripts]
 mcpshield = "mcpshield_cli.cli:main"

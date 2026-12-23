@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const VERSION = "1.4.3";
+const VERSION = "1.4.13";
 const DEFAULT_BASE_URL = "https://mcpshield.dev";
 
 function printHelp() {

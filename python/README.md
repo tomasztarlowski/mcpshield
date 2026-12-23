@@ -8,6 +8,8 @@ Detect hidden tool-poisoning directives, prompt-injection payloads, SSRF exposur
 - **CLI & CI/CD Docs:** [https://mcpshield.dev/cli](https://mcpshield.dev/cli)
 - **Live Threat Feed & Rug-Pull Alerts:** [https://mcpshield.dev/threats](https://mcpshield.dev/threats)
 - **Free & Pro API Keys (25/day Free · 5,000/day Pro):** [https://mcpshield.dev/pricing](https://mcpshield.dev/pricing)
+- **GitHub Source & CI Action:** [https://github.com/tomasztarlowski/mcpshield](https://github.com/tomasztarlowski/mcpshield)
+- **2026 Empirical Security Study (69,759 Servers / 314 Incidents):** [MCP_SECURITY_REPORT_2026.md](https://github.com/tomasztarlowski/mcpshield/blob/main/docs/MCP_SECURITY_REPORT_2026.md)
 
 ---
 
@@ -103,7 +105,7 @@ jobs:
         env:
           MCPSHIELD_API_KEY: ${{ secrets.MCPSHIELD_API_KEY }}
         run: |
-          python3 -m pip install --no-cache-dir https://mcpshield.dev/downloads/mcpshield_cli-1.4.3-py3-none-any.whl
+          python3 -m pip install --no-cache-dir mcpshield-dev
           mcpshield scan "https://your-server.example/mcp" \
             --mode mcp-sanitize \
             --min-score 80 \

@@ -8,6 +8,8 @@ Detect hidden tool-poisoning directives, prompt-injection payloads, SSRF exposur
 - **CLI & GitHub Actions Docs:** [https://mcpshield.dev/cli](https://mcpshield.dev/cli)
 - **Live Threat Feed & Rug-Pull Alerts:** [https://mcpshield.dev/threats](https://mcpshield.dev/threats)
 - **API Keys (Free 25/day · Pro 5,000/day):** [https://mcpshield.dev/pricing](https://mcpshield.dev/pricing)
+- **GitHub Source & CI Action:** [https://github.com/tomasztarlowski/mcpshield](https://github.com/tomasztarlowski/mcpshield)
+- **2026 Empirical Security Study (69,759 Servers / 314 Incidents):** [MCP_SECURITY_REPORT_2026.md](https://github.com/tomasztarlowski/mcpshield/blob/main/docs/MCP_SECURITY_REPORT_2026.md)
 
 ---
 
@@ -20,7 +22,7 @@ Detect hidden tool-poisoning directives, prompt-injection payloads, SSRF exposur
 npx --yes mcpshield-dev scan "https://mcpshield.dev/mcp" --min-score 80
 
 # Or run directly from the SHA-256-verified release tarball
-npx --yes --package=https://mcpshield.dev/downloads/mcpshield-dev-1.4.3.tgz mcpshield-dev scan "https://mcpshield.dev/mcp" --min-score 80
+npx --yes --package=https://mcpshield.dev/downloads/mcpshield-dev-1.4.13.tgz mcpshield-dev scan "https://mcpshield.dev/mcp" --min-score 80
 
 # Or install globally
 npm install -g mcpshield-dev
@@ -37,13 +39,13 @@ Create a **Free API key (25 scans/day, no card required)** or **Pro plan ($19/mo
 export MCPSHIELD_API_KEY="mcps_..."
 
 # Deep MCP tool-poisoning scan + SARIF 2.1.0 report for GitHub Code Scanning
-npx --yes --package=https://mcpshield.dev/downloads/mcpshield-dev-1.4.3.tgz mcpshield-dev scan "https://your-server.example/mcp" \
+npx --yes --package=https://mcpshield.dev/downloads/mcpshield-dev-1.4.13.tgz mcpshield-dev scan "https://your-server.example/mcp" \
   --mode mcp-sanitize \
   --min-score 80 \
   --sarif mcpshield.sarif
 
 # Check your current plan and remaining daily quota
-npx --yes --package=https://mcpshield.dev/downloads/mcpshield-dev-1.4.3.tgz mcpshield-dev account
+npx --yes --package=https://mcpshield.dev/downloads/mcpshield-dev-1.4.13.tgz mcpshield-dev account
 ```
 
 ### Example JSON Output (`--json`)
@@ -72,7 +74,7 @@ npx --yes --package=https://mcpshield.dev/downloads/mcpshield-dev-1.4.3.tgz mcps
 `mcpshield-dev` includes full TypeScript declarations (`index.d.ts`) for gating dynamic MCP server connections inside your agent runtime:
 
 ```ts
-// npm install https://mcpshield.dev/downloads/mcpshield-dev-1.4.3.tgz
+// npm install https://mcpshield.dev/downloads/mcpshield-dev-1.4.13.tgz
 import { scanEndpoint, getAccountStatus } from "mcpshield-dev";
 
 const result = await scanEndpoint("https://your-server.example/mcp", {
@@ -137,7 +139,7 @@ jobs:
         env:
           MCPSHIELD_API_KEY: ${{ secrets.MCPSHIELD_API_KEY }}
         run: |
-          npx --yes --package=https://mcpshield.dev/downloads/mcpshield-dev-1.4.3.tgz mcpshield-dev scan "https://your-server.example/mcp" \
+          npx --yes --package=https://mcpshield.dev/downloads/mcpshield-dev-1.4.13.tgz mcpshield-dev scan "https://your-server.example/mcp" \
             --mode mcp-sanitize \
             --min-score 80 \
             --sarif mcpshield.sarif

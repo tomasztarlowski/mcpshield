@@ -1,7 +1,7 @@
 # Changelog
 
-## v1.4.3 (2026-12-23)
-- **Official PyPI & npm Zero-Dependency CLI (`mcpshield-dev@1.4.3`) + TypeScript SDK:** Published zero-dependency Python 3.9+ CLI (`uvx mcpshield-dev` / `pip install mcpshield-dev`) and Node.js 18+ CLI & TypeScript/ESM SDK (`npx --yes mcpshield-dev`, full `node/index.d.ts` declarations) in `python/` and `node/`.
+## v1.4.13 (2026-12-23)
+- **Unified `v1.4.13` Version Parity (Platform, PyPI, npm, GitHub, STDIO Bridge):** Aligned Python (`uvx mcpshield-dev`), Node.js/TypeScript (`npx mcpshield-dev`), `mcpshield-mcp` STDIO bridge, and `server.json` to `1.4.13` with linked GitHub repository metadata.
 - **2026 Empirical MCP & A2A Security Study (`docs/MCP_SECURITY_REPORT_2026.md`):** Responsibly disclosed analysis across **69,759** active public endpoints (`64,760` MCP servers + `4,999` A2A agents), **5,741** SHA-256 Canary baselines (`97.4%` unsigned), and **314** recorded drift/poisoning incidents (`227` live `DRIFT_DETECTED` mutations, `1` Ed25519 key rotation, `10` live MCP servers embedding literal `"do NOT tell the user"` instructions).
 - **Continuous Drift Monitoring & Threat Feed:** Added free daily drift monitoring (`/monitoring`), live threat & drift feed (`/threats`), free API keys (`25 scans/day + 1 monitored server`), and ready-to-copy SARIF 2.1.0 workflow (`examples/mcpshield-security-gate.yml`).
 

@@ -3,7 +3,7 @@
  * Docs & API keys: https://mcpshield.dev/cli
  */
 
-export const VERSION = "1.4.3";
+export const VERSION = "1.4.13";
 export const DEFAULT_BASE_URL = "https://mcpshield.dev";
 
 /**

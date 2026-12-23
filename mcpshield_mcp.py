@@ -12,7 +12,7 @@ import urllib.request
 from typing import Any
 
 DEFAULT_ENDPOINT = os.getenv("MCPSHIELD_ENDPOINT", "https://mcpshield.dev/mcp")
-SERVER_VERSION = "1.1.0"
+SERVER_VERSION = "1.4.13"
 PROTOCOL_VERSION = "2025-03-26"
 
 TOOLS_SPEC: list[dict[str, Any]] = [
