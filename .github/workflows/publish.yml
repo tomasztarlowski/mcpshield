@@ -1,0 +1,103 @@
+name: Publish Packages (PyPI & npm)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which registries to publish to"
+        type: choice
+        default: both
+        options:
+          - both
+          - pypi
+          - npm
+
+permissions:
+  contents: read
+
+jobs:
+  verify-versions:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify Python & Node versions match
+        id: check
+        run: |
+          python3 - <<'PY'
+          import json, os, re, tomllib
+          from pathlib import Path
+
+          py_ver = tomllib.loads(Path("python/pyproject.toml").read_text())["project"]["version"]
+          cli_ver = re.search(r'^CLI_VERSION = "([0-9.]+)"', Path("python/mcpshield_cli/cli.py").read_text(), re.M)[1]
+          npm_ver = json.loads(Path("node/package.json").read_text())["version"]
+
+          assert py_ver == cli_ver == npm_ver, f"Version mismatch: pyproject={py_ver}, cli={cli_ver}, npm={npm_ver}"
+
+          ref = os.environ.get("GITHUB_REF_NAME", "")
+          if os.environ.get("GITHUB_REF_TYPE") == "tag" and ref.startswith("v"):
+              assert ref == f"v{py_ver}", f"Tag {ref} does not match package version v{py_ver}"
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"version={py_ver}\n")
+          print(f"VERIFIED_VERSION={py_ver}")
+          PY
+
+  publish-pypi:
+    needs: verify-versions
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'both' || inputs.target == 'pypi'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build wheel and sdist
+        run: |
+          python -m pip install --upgrade build
+          python -m build python --outdir dist
+          ls -la dist
+      - name: Publish to PyPI via Trusted Publishing (OIDC)
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+          skip-existing: true
+
+  publish-npm:
+    needs: verify-versions
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'both' || inputs.target == 'npm'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - name: Check NPM_TOKEN secret
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NPM_TOKEN" ]; then
+            echo "::error::Missing NPM_TOKEN secret in GitHub repository/environment settings."
+            exit 1
+          fi
+      - name: Publish mcpshield-dev to npm with provenance
+        working-directory: node
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public --provenance
