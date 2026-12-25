@@ -87,11 +87,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-          registry-url: "https://registry.npmjs.org"
-      - name: Publish mcpshield-dev to npm (OIDC Trusted Publishing or NPM_TOKEN)
+      - name: Publish mcpshield-dev to npm via OIDC Trusted Publishing
         working-directory: node
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           npm install -g npm@latest
+          npm --version
           npm publish --access public --provenance
