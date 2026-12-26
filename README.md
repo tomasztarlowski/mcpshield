@@ -24,6 +24,25 @@ Detect hidden tool-poisoning directives (`"do NOT tell the user"`, `<secret>`, `
 - **Interactive Live Scanner, SVG Badge Studio & `x402 v2` Checkout:** [https://mcpshield.dev/about](https://mcpshield.dev/about)
 - **Glama Verified Connector (`Grade A · 4.6/5.0`):** [Glama MCP Connectors](https://glama.ai/mcp/connectors/dev.mcpshield/mcpshield) · [Glama MCP Servers](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield)
 
+
+## Project Activity & Ecosystem
+
+**Current release:** [v1.4.13](https://github.com/tomasztarlowski/mcpshield/releases/tag/v1.4.13) is available on both [npm](https://www.npmjs.com/package/mcpshield-dev) and [PyPI](https://pypi.org/project/mcpshield-dev/).
+
+Public distribution snapshot, checked **December 26, 2026**:
+
+| Metric | Count | Reporting window |
+| --- | ---: | --- |
+| GitHub repository clones | **279** | Dec 12–25 |
+| GitHub unique cloners | **147** | Dec 12–25 |
+| [npm package downloads](https://www.npmjs.com/package/mcpshield-dev) | **743** | Nov 26–Dec 25 |
+| [PyPI package downloads](https://pypistats.org/packages/mcpshield-dev) | **224** | Latest monthly count |
+
+On December 25 alone, GitHub recorded **40 clones** and npm recorded **189 downloads**. These distribution metrics can include automation, CI and repeated installations; they do not represent verified active users, customers or production deployments.
+
+**Discover MCPShield in the ecosystem:** [Awesome MCP Servers (Security)](https://github.com/punkpeye/awesome-mcp-servers#security) · [Glama](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield) · [LobeHub](https://lobehub.com/mcp/tomasztarlowski-mcpshield) · [MCP Observatory](https://mcpobservatory.com/servers/github%3Atomasztarlowski/mcpshield).
+
+
 ---
 
 ## Key Findings from Our 2026 Empirical Scan (69,759 Live Endpoints)
