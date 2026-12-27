@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_BASE_URL = "https://mcpshield.dev"
-CLI_VERSION = "1.4.13"
+CLI_VERSION = "1.4.15"
 
 
 def _upgrade_banner(base_url: str, *, reason: str = "") -> str:
@@ -34,6 +34,12 @@ def _upgrade_banner(base_url: str, *, reason: str = "") -> str:
         f"  -> Get a FREE API key (25 scans/day) or Pro ($19/mo, 5,000 scans/day): {pricing}"
     )
     return "\n".join(lines)
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        # Never forward a bearer credential to a different address.
+        return None
 
 
 def _http_get_json(
@@ -50,7 +56,7 @@ def _http_get_json(
     if api_key.strip():
         headers["Authorization"] = f"Bearer {api_key.strip()}"
     req = urllib.request.Request(url, headers=headers, method="GET")
-    open_fn = opener.open if opener is not None else urllib.request.urlopen
+    open_fn = opener.open if opener is not None else urllib.request.build_opener(_NoRedirect()).open
     try:
         with open_fn(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
@@ -65,37 +71,106 @@ def _http_get_json(
         return int(exc.code), body
 
 
-def _extract_metrics(payload: dict[str, Any]) -> tuple[int, str, str, int, dict[str, Any] | None]:
-    """Normalize trust_score, grade, verdict, findings_count, and receipt across MCPShield endpoints."""
-    receipt = payload.get("receipt") if isinstance(payload.get("receipt"), dict) else None
-    report = payload.get("report") if isinstance(payload.get("report"), dict) else None
-    teaser = payload.get("live_teaser") if isinstance(payload.get("live_teaser"), dict) else None
+# BEGIN scan contract - also used by the standalone bridge
+def _object(value):
+    return value if isinstance(value, dict) else {}
 
-    src = report or teaser or payload
-    raw_score = src.get("trust_score")
-    if raw_score is None:
-        raw_score = src.get("score")
-    try:
-        score = int(round(float(raw_score))) if raw_score is not None else 0
-    except (TypeError, ValueError):
-        score = 0
-    grade = str(src.get("grade") or ("A" if score >= 85 else "B" if score >= 75 else "C" if score >= 60 else "D"))
-    verdict = str(src.get("verdict") or ("BLOCK" if score < 50 else "REVIEW" if score < 80 else "ALLOW")).upper()
 
-    findings_count = 0
-    if isinstance(src.get("findings"), list):
-        findings_count = len(src["findings"])
-    elif src.get("findings_count") is not None:
-        findings_count = int(src.get("findings_count") or 0)
-    elif src.get("incidents_count") is not None:
-        findings_count = int(src.get("incidents_count") or 0)
-    return score, grade, verdict, findings_count, receipt
+def _uint(value, high=100):
+    return int(value) if type(value) in (float, int) and 0 <= value <= high and value == int(value) else None
+
+
+def _label(value, fallback):
+    return value if (isinstance(value, str) and 0 < len(value) <= 64
+                     and all(c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_+-/" for c in value)) else fallback
+
+
+def _complete_envelope(doc):
+    return (doc.get("ok", True) is True and not doc.get("error")
+            and doc.get("isError", False) is False and not doc.get("payment_required")
+            and doc.get("success", True) is True and doc.get("review_complete", True) is True
+            and doc.get("execution_status", "completed") in ("completed", "preview")
+            and not doc.get("incomplete_modules") and not doc.get("incomplete")
+            and ("checks_run" not in doc or bool(_uint(doc["checks_run"], 100000)))
+            and ("coverage" not in doc or doc["coverage"] in ("COMPLETE", "OBSERVED"))
+            and doc.get("probed", True) is True
+            and doc.get("mode", "free_preview") in (
+                "free_preview", "paid_oracle_verified", "paid_x402_mcp_sanitizer", "paid_x402_security_audit",
+                "paid_x402_tdqs_optimizer", "paid_x402_full_certification")
+            and doc.get("status", "completed") in ("completed", "COMPLETED", "ok", "OK"))
+
+
+def _execution(data):
+    status = data.get("execution_status")
+    return status if status in ("completed", "preview", "payment_required", "offer_only",
+                                "incomplete", "error") else "unknown"
+
+
+def _settlement(data):
+    status = data.get("settlement_status")
+    return status if status in ("quota", "verified", "simulation", "none") else "unknown"
+
+
+def _decision(payload, mode, minimum):
+    """Treat the transport result, measured coverage and policy as separate facts."""
+    data = _object(payload)
+    src = _object(data.get("report", data.get("live_teaser", data)))
+    raw = src.get("trust_score", src.get("score"))
+    score = _uint(raw)
+    verdict = _label(src.get("verdict"), "UNVERIFIED_ENDPOINT")
+    coverage = _label(src.get("coverage"), "NO_DATA")
+    findings = src.get("findings")
+    count = len(findings) if isinstance(findings, list) else (
+        _uint(src.get("findings_count", src.get("incidents_count")), 1000000) or 0)
+    expected = {"oracle": "ALLOW", "mcp-sanitize": "SAFE", "audit": "PASS_SECURITY_GATE"}.get(mode)
+    complete = (_complete_envelope(data) and _complete_envelope(src)
+                and coverage == ("OBSERVED" if mode == "audit" else "COMPLETE")
+                and score is not None
+                and (mode != "mcp-sanitize" or bool(_uint(src.get("tools_scanned"), 100000)))
+                and not ("report" in data and "live_teaser" in data)
+                and all(_uint(row[k]) == score for row in (src, data) for k in ("trust_score", "score") if k in row)
+                and ("verdict" not in data or data["verdict"] == verdict))
+    if not complete:
+        score = None
+        if coverage in ("COMPLETE", "OBSERVED"):
+            coverage = "INCOMPLETE"
+        if verdict in ("ALLOW", "SAFE", "PASS_SECURITY_GATE", "PASS"):
+            verdict = "UNVERIFIED_ENDPOINT"
+    grade = "N/A" if score is None else _label(src.get("grade"),
+        "A" if score >= 85 else "B" if score >= 75 else "C" if score >= 60 else "D")
+    passed = complete and verdict == expected and _uint(minimum) is not None and score >= minimum
+    return dict(passed=bool(passed), score=score, verdict=verdict, grade=grade,
+                coverage=coverage, complete=bool(complete), findings_count=count,
+                mode=mode, min_score=minimum, measurement_id=os.urandom(16).hex(),
+                execution_status=_execution(data), settlement_status=_settlement(data))
+
+
+def _sarif(decision, version, findings=None):
+    """Report one response. Never send another billable request for formatting."""
+    results = []
+    for finding in findings if isinstance(findings, list) else ():
+        text = _object(finding)
+        rule = _label(text.get("rule_id") or text.get("rule") or text.get("code"), "MCPSHIELD_FINDING")
+        results.append({"ruleId": rule, "level": "warning",
+                        "message": {"text": "Check the reported metadata signal: " + rule}})
+    if not decision["passed"]:
+        results.append({"ruleId": "MCPSHIELD_GATE", "level": "error",
+                        "message": {"text": "No approval: " + decision["verdict"] + " / " + decision["coverage"]}})
+    return {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0", "runs": [{
+        "tool": {"driver": {"name": "MCPShield.dev", "version": version}},
+        "properties": dict(decision, client_version=version),
+        "invocations": [{"executionSuccessful": decision["complete"]}],
+        "results": results}]}
+# END scan contract
 
 
 def _cmd_scan(args: argparse.Namespace, *, opener: Any = None) -> int:
     base_url = (args.base_url or DEFAULT_BASE_URL).rstrip("/")
     api_key = (args.api_key or os.environ.get("MCPSHIELD_API_KEY") or "").strip()
     mode = str(args.mode or "oracle").strip().lower()
+    if _uint(args.min_score) is None:
+        print("Threshold must be an integer from 0 to 100.", file=sys.stderr)
+        return 2
     use_preview = bool(args.preview) or (not api_key)
 
     if mode == "oracle":
@@ -112,11 +187,14 @@ def _cmd_scan(args: argparse.Namespace, *, opener: Any = None) -> int:
     req_url = f"{base_url}{endpoint}?{query_str}"
 
     try:
-        status, payload = _http_get_json(req_url, api_key=api_key, timeout=float(args.timeout), opener=opener)
+        status, payload = _http_get_json(req_url, api_key="" if use_preview else api_key, timeout=float(args.timeout), opener=opener)
     except Exception as exc:
         print(f"MCPShield error: failed to reach {base_url} ({type(exc).__name__}: {exc})", file=sys.stderr)
         return 2
 
+    if not isinstance(payload, dict):
+        print("Invalid scan response.", file=sys.stderr)
+        return 2
     if status in {401, 402, 429}:
         detail = str(payload.get("detail") or payload.get("verification_error") or payload.get("error") or f"HTTP {status}")
         if args.json:
@@ -131,35 +209,30 @@ def _cmd_scan(args: argparse.Namespace, *, opener: Any = None) -> int:
         print(f"MCPShield scan error (HTTP {status}): {detail}", file=sys.stderr)
         return 2
 
-    score, grade, verdict, findings_count, receipt = _extract_metrics(payload)
-
-    # Optional SARIF 2.1.0 export for GitHub Security / Code Scanning
+    result = _decision(payload, mode, args.min_score)
+    score, grade, verdict = result["score"], result["grade"], result["verdict"]
+    findings_count, passed = result["findings_count"], result["passed"]
+    receipt = _object(payload.get("receipt")) or None
     sarif_written = ""
     if args.sarif:
-        sarif_ep = "/api/x402/audit" if mode == "audit" else "/api/x402/mcp-sanitize"
-        sarif_params = {"url": args.url.strip(), "format": "sarif"}
-        if use_preview:
-            sarif_params["preview"] = "1"
-        sarif_url = f"{base_url}{sarif_ep}?{urllib.parse.urlencode(sarif_params)}"
+        src = _object(payload.get("report", payload.get("live_teaser", payload)))
         try:
-            s_status, s_doc = _http_get_json(sarif_url, api_key=api_key, timeout=float(args.timeout), opener=opener)
-            if s_status == 200 and isinstance(s_doc, dict) and s_doc.get("version") == "2.1.0":
-                out_path = Path(args.sarif)
-                out_path.parent.mkdir(parents=True, exist_ok=True)
-                out_path.write_text(json.dumps(s_doc, indent=2) + "\n", encoding="utf-8")
-                sarif_written = str(out_path)
-            else:
-                print(f"Warning: SARIF export returned HTTP {s_status}; skipping file write.", file=sys.stderr)
-        except Exception as exc:
-            print(f"Warning: SARIF export failed ({type(exc).__name__}: {exc})", file=sys.stderr)
-
-    passed = (score >= int(args.min_score)) and (verdict != "BLOCK")
+            out_path = Path(args.sarif)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(json.dumps(_sarif(result, CLI_VERSION, src.get("findings")), indent=2) + "\n",
+                                encoding="utf-8")
+            sarif_written = str(out_path)
+        except (OSError, ValueError):
+            print("Could not write SARIF. No second request was made.", file=sys.stderr)
+            return 2
 
     if args.json:
         out_obj = {
+            **result,
+            "client_version": CLI_VERSION,
             "ok": passed,
             "target_url": args.url.strip(),
-            "mode": payload.get("mode") or mode,
+            "mode": mode,
             "trust_score": score,
             "grade": grade,
             "verdict": verdict,
@@ -173,17 +246,22 @@ def _cmd_scan(args: argparse.Namespace, *, opener: Any = None) -> int:
     else:
         badge = "PASS" if passed else "FAIL"
         print(f"MCPShield [{badge}] {args.url.strip()}")
-        print(f"  Verdict  : {verdict}  |  Trust Score: {score}/100 (Grade {grade})  |  Threshold: >={args.min_score}")
+        points = f"{score}/100" if score is not None else "N/A"
+        print(f"  Verdict  : {verdict}  |  Trust Score: {points} (Grade {grade})  |  Threshold: >={args.min_score}")
+        print("  Coverage:", result["coverage"], "| Measurement:", result["measurement_id"])
         print(f"  Findings : {findings_count}  |  Mode: {payload.get('mode') or mode}")
         if receipt and receipt.get("remaining_calls_today") is not None:
+            prefix = "up to " if receipt.get("remaining_scope") == "key_upper_bound" else ""
             print(
-                f"  Quota    : {receipt.get('remaining_calls_today')} remaining today "
+                f"  Quota    : {prefix}{receipt.get('remaining_calls_today')} remaining today "
                 f"(plan: {receipt.get('tier', 'api')}, limit: {receipt.get('daily_limit', '?')}/day)"
             )
         if sarif_written:
             print(f"  SARIF    : {sarif_written}")
+        if mode == "oracle" and use_preview and score is None:
+            print("Preview uses history only. Use --mode mcp-sanitize for public definitions or an API key for Oracle.")
         if use_preview:
-            print(_upgrade_banner(base_url, reason="Running in Free Preview mode (no MCPSHIELD_API_KEY set)."))
+            print(_upgrade_banner(base_url, reason="Running in Free Preview mode."))
 
     return 0 if passed else 1
 
@@ -220,7 +298,8 @@ def _cmd_account(args: argparse.Namespace, *, opener: Any = None) -> int:
         print(f"  Plan      : {payload.get('tier', 'unknown')} ({payload.get('status', 'unknown')})")
         print(
             f"  Today     : {payload.get('used', 0)} / {payload.get('daily_limit', 0)} used "
-            f"({payload.get('remaining', 0)} remaining)"
+            f"({'up to ' if payload.get('remaining_scope') == 'key_upper_bound' else ''}"
+            f"{payload.get('remaining', 0)} remaining)"
         )
         print(f"  Total     : {payload.get('total_calls', 0)} lifetime calls")
     return 0
@@ -229,7 +308,7 @@ def _cmd_account(args: argparse.Namespace, *, opener: Any = None) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mcpshield",
-        description="MCPShield CLI — Scan MCP servers & A2A agents for tool-poisoning, SSRF, and schema rug-pulls.",
+        description="MCPShield CLI - Inspect metadata, conformance and observed changes for MCP and A2A endpoints.",
     )
     parser.add_argument("--version", action="version", version=f"mcpshield {CLI_VERSION}")
     sub = parser.add_subparsers(dest="command", required=True)

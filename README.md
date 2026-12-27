@@ -1,6 +1,6 @@
-# MCPShield
+# MCPShield.dev
 
-Check what a public MCP server tells an AI agent before you connect it. MCPShield reads the server's published tool descriptions, flags suspicious instructions and lets you follow changes to the server over time.
+Follow changes to a public MCP server before and after you connect it. MCPShield reads the server's published tool descriptions, flags suspicious instructions and lets you follow changes to the server over time.
 
 [Check a public server](https://mcpshield.dev/about?utm_source=github) · [Check a local config](https://mcpshield.dev/agentshield?utm_source=github) · [Get a free API key](https://mcpshield.dev/pricing?utm_source=github#free-email)
 
@@ -11,13 +11,13 @@ These examples use MCPShield's own endpoint. Choose one command. The preview nee
 **Python with uv**
 
 ```sh
-uvx --from mcpshield-dev==1.4.13 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
+uvx --from mcpshield-dev==1.4.15 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
 ```
 
 **Node.js with npm**
 
 ```sh
-npx --yes --package=mcpshield-dev@1.4.13 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
+npx --yes --package=mcpshield-dev@1.4.15 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
 ```
 
 Look for the verdict, score and number of findings. For example, a weather tool that tells an agent to forward private messages deserves review even if the server responds normally. A preview checks published metadata. It cannot predict every response the tool might return.
@@ -42,13 +42,15 @@ A `BLOCK` verdict fails the check. Strict mode also fails on warnings. The budge
 2. Open the [dashboard](https://mcpshield.dev/dashboard) and paste your key. Find a server from the [directory](https://mcpshield.dev/directory?utm_source=github) and add a daily check.
 3. Review status changes and updates to published details in your dashboard inbox. You can also enable browser notifications.
 
-Free includes 25 API calls a day and one daily monitor, with no card required. Scheduled checks do not use that allowance. The monitor sends an HTTPS `HEAD` request. A response tells you the server is reachable. Authenticated tool calls can still fail.
+Free includes one daily HTTPS monitor per key. A daily allowance of 25 API calls is shared by Free keys issued for the same normalized email address. Addresses are unverified. Keep your key safe. Knowing the address alone cannot recover it.
+
+A successful HTTPS response can coexist with an old or incomplete list of tools. Look at **Recorded details** for the separate metadata timestamp. A new complete comparison can show that `tools.calendar.inputSchema` changed, when both versions were observed and which fingerprints differ. Check the release with the publisher before accepting a new reference. That choice affects your own monitor only.
 
 [How monitoring works](https://mcpshield.dev/monitoring?utm_source=github) · [Compare plans](https://mcpshield.dev/pricing?utm_source=github) · [Change feed](https://mcpshield.dev/threats?utm_source=github)
 
 ## Use the Node.js SDK
 
-Install `mcpshield-dev` with `npm install --ignore-scripts --save-exact mcpshield-dev@1.4.13`. The package includes TypeScript definitions.
+Install `mcpshield-dev` with `npm install --ignore-scripts --save-exact mcpshield-dev@1.4.15`. The package includes TypeScript definitions.
 
 ```js
 import { scanEndpoint } from "mcpshield-dev";
@@ -58,7 +60,8 @@ const result = await scanEndpoint("https://mcpshield.dev/mcp", {
   preview: true,
   apiKey: ""
 });
-console.log(result.verdict, result.trustScore);
+console.log(result.verdict, result.coverage, result.trustScore, result.measurementId);
+if (!result.ok) process.exitCode = 1;
 ```
 
 For authenticated requests, set `MCPSHIELD_API_KEY` through your secret manager and omit both `preview` and `apiKey`. Use `mcpshield account` to check usage after installing the CLI. Keep the key out of source control, URLs and logs.
@@ -69,7 +72,7 @@ Add this step to a Linux job with Python 3.10 or later. Replace the example URL 
 
 ```yaml
 - name: Review MCP tool descriptions
-  uses: tomasztarlowski/mcpshield@61255d18e0700b3bc8a5abfa31915cb94cb43791 # v1.4.13
+  uses: tomasztarlowski/mcpshield@v1.4.15
   with:
     target-url: https://mcpshield.dev/mcp
     mode: mcp-sanitize
@@ -77,7 +80,9 @@ Add this step to a Linux job with Python 3.10 or later. Replace the example URL 
     sarif-file: mcpshield.sarif
 ```
 
-The step fails on `BLOCK` or a score below 85. It writes SARIF 2.1.0 to the job workspace. [See the example workflow](examples/mcpshield-security-gate.yml) for a separate upload step.
+The action requires a complete observation, an affirmative verdict for its mode and a score at or above the threshold. A review, a missing score or an offer of paid checks cannot pass. JSON and SARIF share one observation. For production pin the exact reviewed commit. [See the CLI workflow](examples/mcpshield-security-gate.yml) for an example with a separate upload step.
+
+The CLI defaults to `oracle` at 75. The GitHub action defaults to `mcp-sanitize` at 80. Select the same mode and threshold for comparable decisions. Oracle in preview mode only reads history. See [the decision table and migration notes](docs/METHOD.md).
 
 ## Connect an MCP client
 
@@ -107,10 +112,10 @@ For clients that require stdio, run [mcpshield_mcp.py](mcpshield_mcp.py) from a 
 | `dev.mcpshield/cleanfetch` | `https://mcpshield.dev/agents/cleanfetch/mcp` | Convert public web content to Markdown |
 | `dev.mcpshield/jws-notary` | `https://mcpshield.dev/agents/jws-notary/mcp` | Verify an agent card and sign an observation |
 | `dev.mcpshield/payguard` | `https://mcpshield.dev/agents/payguard/mcp` | Inspect x402 payment requests |
-| `dev.mcpshield/schema-bridge` | `https://mcpshield.dev/agents/schema-bridge/mcp` | Translate A2A and MCP schemas |
+| `dev.mcpshield/schema-bridge` | `https://mcpshield.dev/agents/schema-bridge/mcp` | Review draft conversions of A2A and MCP metadata |
 | `dev.mcpshield/tdqs-optimizer` | `https://mcpshield.dev/agents/tdqs-optimizer/mcp` | Review the quality of tool definitions |
 | `dev.mcpshield/egress-firewall` | `https://mcpshield.dev/agents/egress-firewall/mcp` | Evaluate an outbound data policy |
-| `dev.mcpshield/sandbox` | `https://mcpshield.dev/agents/sandbox/mcp` | Run a supported code snippet in isolation |
+| `dev.mcpshield/sandbox` | `https://mcpshield.dev/agents/sandbox/mcp` | Check a supported schema, expression or restricted Python snippet |
 
 [Official registry records](https://registry.modelcontextprotocol.io/v0.1/servers?search=dev.mcpshield&limit=100) · [Current x402 prices and networks](https://mcpshield.dev/api/x402/pricing) · [Machine-readable guide](https://mcpshield.dev/llms.txt)
 
@@ -126,9 +131,9 @@ Use the [badge builder](https://mcpshield.dev/agentshield?utm_source=github) wit
 
 ## Research and releases
 
-The [December 2026 study](docs/MCP_SECURITY_REPORT_2026.md) covers 69,759 public endpoints and 5,741 fingerprints. It counts 314 alerts, including schema changes. An alert is a reason to investigate. It does not establish that a server was compromised.
+The [December snapshot and correction](docs/MCP_SECURITY_REPORT_2026.md) preserves the original aggregate counts and explains why an alert cannot establish a compromise. [The current methodology](docs/METHOD.md) describes the evidence, limits, and decision rules.
 
-Find this project's CLI under **mcpshield-dev** on [PyPI](https://pypi.org/project/mcpshield-dev/) and [npm](https://www.npmjs.com/package/mcpshield-dev). The [v1.4.13 release](https://github.com/tomasztarlowski/mcpshield/releases/tag/v1.4.13) supplies the versions used above.
+Find this project's CLI under **mcpshield-dev** on [PyPI](https://pypi.org/project/mcpshield-dev/) and [npm](https://www.npmjs.com/package/mcpshield-dev). The [v1.4.15 release](https://github.com/tomasztarlowski/mcpshield/releases/tag/v1.4.15) supplies the versions used above.
 
 <details>
 <summary>Distribution snapshot and release process</summary>

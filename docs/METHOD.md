@@ -1,0 +1,44 @@
+# What the measurements mean
+
+This guide applies to the hosted service and clients 1.4.15, method `2026-12-27.2`. Times are UTC. One measurement describes one published interface at a particular time. The scheduled metadata check reads descriptors and lists of tools without invoking those tools.
+
+## When something changes
+
+1. Check the address, observation time and collection result. HTTPS monitors send HEAD on the chosen schedule. Status 405 can mean the server does not handle HEAD. A 429 indicates throttling. Neither tells you whether a tool works.
+2. Check the separate metadata record. A scheduler reads public MCP tool lists and A2A cards, subject to contact policy. It prioritizes due reviews and followed addresses within its existing budget. It records blocked, unsupported and failed attempts separately. A review deadline cannot guarantee a fresh sample.
+3. Compare the two observed times, version and fingerprints. An input schema change can grant a tool a new parameter. Inspect the publisher's source or release notes before allowing a sensitive call. A routine edit can also change the fingerprint. The actual change could have happened anywhere between the two observations.
+4. Save an accepted reference only after checking the publisher. A reference belongs to one customer's monitor. Acceptance records a version and time. It does not replace the first shared Canary reference or close an incident.
+
+A complete comparison records changed card fields and tool description or input schema fingerprints. Up to 48 field changes appear with a total and a truncation flag. An absent side indicates an addition or removal. Sensitive-looking tool names are replaced by identifiers. Public history uses field categories. A digest cannot show the original field value or establish intent. Older observations may lack a field comparison.
+
+For a first scheduled MCP reading, `shared_tools` can show a separate comparison against the shared tool list. We require the complete saved list to match the earlier reference fingerprint. The first-seen date is the age of the record and may predate the stored tool list. The second timestamp identifies the observation. It is not the time of the edit. The dashboard keeps this comparison separate from a reference you approved. The public timeline gives counts by field and operation. When the list exceeds the display limit, the breakdown covers only the displayed fields.
+
+## Alert and leaderboard migration
+
+`GET /api/v1/oracle/threats` returns `schema_version=2`, `method_version` and a method link. Choose `severity=INFO` for observed changes and closed reviews or `severity=REVIEW` for a signal that needs context. Remove old severity filters before migrating. An unsupported legacy severity receives HTTP 400. An empty feed is inconclusive.
+
+A review needs newer evidence. Three qualifying clear observations within the permitted spacing resolve a record. Missing or partial data cannot supply a clear observation. A repeat can reopen it. See [review timing and correction rules](https://mcpshield.dev/threats#method).
+
+`GET /api/v1/oracle/leaderboard` lists up to 100 of the most recent complete scheduled observations under this method. A later unsuccessful attempt or a sample at least 24 hours old excludes the address. Repeated sessions have one observer. A publisher's signature declaration is separate from verification. Legacy scores and `jws_signed` are null. Do not rank security or publisher quality from list position.
+
+## CI decisions
+
+| Mode | Minimum evidence for approval |
+| --- | --- |
+| `mcp-sanitize` | `COMPLETE`, at least one advertised tool, `SAFE` |
+| `audit` | `OBSERVED`, `PASS_SECURITY_GATE` |
+| `oracle` | `COMPLETE`, `ALLOW`. The free preview reads history only |
+| `tdqs` (Action) | Complete quality assessment, positive tool count and a numeric quality score |
+| `full-cert` (Action) | Five complete modules, passing audit and sanitizer, valid existing signature and stable comparison without a review condition |
+
+Check the job exit code. The policy also requires a measured score at or above the selected minimum. A missing result or an offer fails even at zero. Exit 0 approves, 1 withholds approval, 2 reports a usage, transport or output failure. TDQS measures documentation quality. A full bundle supplies metadata evidence, with no promise of future safety.
+
+Read `execution_status` independently from `settlement_status`. A payment request, offer, preview, incomplete result or error cannot count as a completed customer execution. A valid review can still be a completed measurement. For a paid call the receipt can show quota usage even when an approved target did not supply all metadata. Check usage before retrying an ambiguous response.
+
+## Transport and validation
+
+The hosted service uses [MCP 2025-03-26](https://modelcontextprotocol.io/specification/2025-03-26/basic/transports). Server versions in the registry are independently numbered. Send JSON-RPC requests via POST at the advertised `/mcp` endpoint. Accepted notifications return an empty HTTP 202. GET there returns HTTP 405. Append `/info` for the separate descriptor. Use individual requests for initialization and each tool call. Batches of up to 16 messages support discovery and ping. The large directory feed exposes its receipt and location in `structuredContent` and includes the full JSON once in `content[0].text`.
+
+For MCP discovery the reader requires a valid handshake and reads up to four pages, 256 definitions and 1 MiB of list responses. An incomplete list cannot establish removal or produce a complete schema translation. Review any conversion before publishing.
+
+The sandbox profile `2020-12-subset-v1` accepts an object schema, a root `$schema` for [draft 2020-12](https://json-schema.org/draft/2020-12/json-schema-validation), `type`, `required`, `properties`, Boolean `additionalProperties`, `enum`, object `items`, `minimum`, `maximum`, `minLength`, `maxLength`, `minItems`, `maxItems`, `uniqueItems`, `title` and `description`. Limits include nesting depth 24, 1,000 entries per array and 256 KiB combined encoded schema and data. Unsupported keywords, including `$ref`, `format` and `oneOf`, fail before settlement. A successful validation covers only the supported profile.

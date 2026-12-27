@@ -1,9 +1,20 @@
 # Changelog
 
+## v1.4.15
+
+* Replace earlier CLI, SDK and Action builds before using them to approve a job. Some older builds could pass a review, missing score or a quote for a check. Version 1.4.15 requires mode-specific evidence and an explicit affirmative decision. JSON and SARIF now share one request.
+* Separate metadata observation time from HTTPS response time. A monitor can record per-field fingerprints and a reference accepted for that key. Public change records distinguish observations from confirmed actions.
+* Use the [version 2 alert and leaderboard contract](docs/METHOD.md) and migrate legacy filters explicitly. The leaderboard orders recent checks. The registry server version, release version and negotiated protocol are separate.
+* The stdio bridge matches the six main tool descriptions. Send tool requests separately. The HTTP descriptor moved to `/mcp/info`.
+* Deployment notice. The hosted Debian 13 image retains one HIGH package advisory for [CVE-2026-146838](https://security-tracker.debian.org/tracker/CVE-2026-146838). The image contains neither locale definition files nor compiled locales required for the reported scenario. The package finding remains open. The npm and PyPI clients do not include the hosted image.
+
+## v1.4.14 (hosted service)
+
+Alert review history, scheduling and quarantine. A subsequent correction replaced public severity labels with INFO and REVIEW. See the [archived snapshot](docs/MCP_SECURITY_REPORT_2026.md).
+
 ## v1.4.13 (2026-12-23)
-- **Unified `v1.4.13` Version Parity (Platform, PyPI, npm, GitHub, STDIO Bridge):** Aligned Python (`uvx mcpshield-dev`), Node.js/TypeScript (`npx mcpshield-dev`), `mcpshield-mcp` STDIO bridge, and `server.json` to `1.4.13` with linked GitHub repository metadata.
-- **2026 Empirical MCP & A2A Security Study (`docs/MCP_SECURITY_REPORT_2026.md`):** Responsibly disclosed analysis across **69,759** active public endpoints (`64,760` MCP servers + `4,999` A2A agents), **5,741** SHA-256 Canary baselines (`97.4%` unsigned), and **314** recorded drift/poisoning incidents (`227` live `DRIFT_DETECTED` mutations, `1` Ed25519 key rotation, `10` live MCP servers embedding literal `"do NOT tell the user"` instructions).
-- **Continuous Drift Monitoring & Threat Feed:** Added free daily drift monitoring (`/monitoring`), live threat & drift feed (`/threats`), free API keys (`25 scans/day + 1 monitored server`), and ready-to-copy SARIF 2.1.0 workflow (`examples/mcpshield-security-gate.yml`).
+
+Python and Node.js clients, SDK and stdio bridge. Earlier statistics used ambiguous labels. Use the corrected snapshot and current release when evaluating the product.
 
 ## v1.1.0 (2026-12-16)
 - **Official GitHub Action (`uses: tomasztarlowski/mcpshield@v1`):** Zero-dependency CI Security Gate with `--ci-gate`, `--mode {mcp-sanitize,audit,tdqs,full-cert}`, `--min-score`, native **SARIF 2.1.0** export (`--sarif-out`), and automatic GitHub Job Summary + SVG Trust Badges.
@@ -12,8 +23,8 @@
 - **SEO Live Trust Directory (`https://mcpshield.dev/directory`) & 500+ Individual Agent Security Profiles (`/directory/agent/{slug}`)** with Schema.org JSON-LD and 4 dynamic SVG badges per agent.
 
 ## v1.0.3 (2026-12-16)
-- Added 6th Official MCP Registry server: **`dev.mcpshield/canary`** (`Neuralese Canary` — SLA & MCP/A2A Schema-Drift / Rug-Pull Watchdog, `$0.004 USDC`, dynamic `/agents/canary/badge.svg`).
-- Added 5th Official MCP Registry server: **`dev.mcpshield/jws-notary`** (`Neuralese JWS Notary` — RFC 8785 JCS Agent Card Notary & Ed25519 Trust Seal, `$0.005 USDC`).
+- Added 6th Official MCP Registry server: **`dev.mcpshield/canary`** (`Neuralese Canary` - SLA & MCP/A2A Schema-Drift / Rug-Pull Watchdog, `$0.004 USDC`, dynamic `/agents/canary/badge.svg`).
+- Added 5th Official MCP Registry server: **`dev.mcpshield/jws-notary`** (`Neuralese JWS Notary` - RFC 8785 JCS Agent Card Notary & Ed25519 Trust Seal, `$0.005 USDC`).
 - Upgraded free `?preview=1` endpoints and unpaid MCP previews to return live, SSRF-validated, cached redacted security teasers (`tools_scanned`, `score`, `grade`, `verdict`, `findings_count`).
 - Launched interactive live security scanner, 1-click self-serve `x402 v2` checkout terminal (Base/Arbitrum/Polygon/Solana USDC & TRON USDT), and triple dynamic SVG badge studio at `https://mcpshield.dev/about`.
 - Added `glama.json` and `SECURITY.md` for directory verification.

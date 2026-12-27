@@ -1,7 +1,7 @@
 {
   "name": "mcpshield-dev",
-  "version": "1.4.13",
-  "description": "Zero-dependency CLI, TypeScript SDK & CI/CD security scanner for MCP servers and A2A agents (tool-poisoning, SSRF, schema rug-pulls, SARIF 2.1.0).",
+  "version": "1.4.15",
+  "description": "CLI, ESM SDK and TypeScript definitions for checking public MCP and A2A metadata with CI policy decisions and SARIF output.",
   "type": "module",
   "main": "./index.js",
   "types": "./index.d.ts",

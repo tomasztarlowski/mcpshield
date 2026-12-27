@@ -58,7 +58,7 @@ jobs:
           require(node["repository"]["url"] == "git+" + repo + ".git", "npm repository mismatch")
           require(node["version"] == version, "Package versions differ")
           for path, variable in [("python/mcpshield_cli/cli.py", "CLI_VERSION"),
-                                 ("node/bin/mcpshield.js", "const VERSION"),
+                                 ("mcpshield_mcp.py", "SERVER_VERSION"),
                                  ("node/index.js", "export const VERSION")]:
               match = re.search(r'^' + variable + r' = "([^"]+)"', Path(path).read_text(), re.M)
               require(match and match[1] == version, f"Version mismatch in {path}")
@@ -100,6 +100,8 @@ jobs:
                   print(line)
                   print(f"- {line}", file=summary)
           PY
+      - name: Verify the exact release client policy offline
+        run: python3 tests_gate.py
       - name: Build distributions without publishing credentials
         run: |
           python -m pip install --only-binary=:all: build==1.6.1

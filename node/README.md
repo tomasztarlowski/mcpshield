@@ -1,159 +1,47 @@
-# MCPShield CLI & SDK (`mcpshield-dev`)
+# MCPShield.dev for Node.js
 
-**Zero-dependency Node.js 18+ CLI, TypeScript SDK, and CI/CD security gate for Model Context Protocol (MCP) servers and Agent-to-Agent (A2A) endpoints.**
+Inspect public MCP tool definitions and A2A metadata. The CLI and ESM SDK use built-in Node.js APIs. Requires Node.js 18 or later.
 
-Detect hidden tool-poisoning directives, prompt-injection payloads, SSRF exposure, unsigned Agent Cards (RFC 8785 JWS), and post-audit schema rug-pulls before connecting Claude, Cursor, Windsurf, or autonomous AI agents to third-party MCP servers.
-
-- **Live Trust Directory:** [https://mcpshield.dev](https://mcpshield.dev)
-- **CLI & GitHub Actions Docs:** [https://mcpshield.dev/cli](https://mcpshield.dev/cli)
-- **Live Threat Feed & Rug-Pull Alerts:** [https://mcpshield.dev/threats](https://mcpshield.dev/threats)
-- **API Keys (Free 25/day · Pro 5,000/day):** [https://mcpshield.dev/pricing](https://mcpshield.dev/pricing)
-- **GitHub Source & CI Action:** [https://github.com/tomasztarlowski/mcpshield](https://github.com/tomasztarlowski/mcpshield)
-- **2026 Empirical Security Study (69,759 Servers / 314 Incidents):** [MCP_SECURITY_REPORT_2026.md](https://github.com/tomasztarlowski/mcpshield/blob/main/docs/MCP_SECURITY_REPORT_2026.md)
-
----
-
-## Quick Start (Zero Install)
-
-`mcpshield-dev` ships with **0 dependencies** and runs on built-in Node.js 18+ `fetch`.
-
-```bash
-# Run an instant security scan from npm without installing
-npx --yes mcpshield-dev scan "https://mcpshield.dev/mcp" --min-score 80
-
-# Or run directly from the SHA-256-verified release tarball
-npx --yes --package=https://mcpshield.dev/downloads/mcpshield-dev-1.4.13.tgz mcpshield-dev scan "https://mcpshield.dev/mcp" --min-score 80
-
-# Or install globally
-npm install -g mcpshield-dev
-mcpshield scan "https://your-server.example/mcp" --min-score 80
+```sh
+npx --yes --package=mcpshield-dev@1.4.15 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview --json --sarif report.sarif
 ```
 
----
+For an application, install with `npm install --ignore-scripts --save-exact mcpshield-dev@1.4.15`. TypeScript declarations are included.
 
-## Authenticated Deep Scan & SARIF 2.1.0 Export
+```js
+import { scanEndpoint, asSarif } from "mcpshield-dev";
+import { writeFileSync } from "node:fs";
 
-Create a **Free API key (25 scans/day, no card required)** or **Pro plan ($19/mo, 5,000 scans/day)** at [https://mcpshield.dev/pricing](https://mcpshield.dev/pricing):
-
-```bash
-export MCPSHIELD_API_KEY="mcps_..."
-
-# Deep MCP tool-poisoning scan + SARIF 2.1.0 report for GitHub Code Scanning
-npx --yes --package=https://mcpshield.dev/downloads/mcpshield-dev-1.4.13.tgz mcpshield-dev scan "https://your-server.example/mcp" \
-  --mode mcp-sanitize \
-  --min-score 80 \
-  --sarif mcpshield.sarif
-
-# Check your current plan and remaining daily quota
-npx --yes --package=https://mcpshield.dev/downloads/mcpshield-dev-1.4.13.tgz mcpshield-dev account
-```
-
-### Example JSON Output (`--json`)
-
-```json
-{
-  "ok": true,
-  "target_url": "https://mcpshield.dev/mcp",
-  "trust_score": 92,
-  "grade": "A",
-  "verdict": "ALLOW",
-  "findings_count": 0,
-  "sarif_file": "mcpshield.sarif",
-  "receipt": {
-    "tier": "pro",
-    "remaining_calls_today": 4999,
-    "daily_limit": 5000
-  }
-}
-```
-
----
-
-## Programmatic Node.js / TypeScript SDK
-
-`mcpshield-dev` includes full TypeScript declarations (`index.d.ts`) for gating dynamic MCP server connections inside your agent runtime:
-
-```ts
-// npm install https://mcpshield.dev/downloads/mcpshield-dev-1.4.13.tgz
-import { scanEndpoint, getAccountStatus } from "mcpshield-dev";
-
-const result = await scanEndpoint("https://your-server.example/mcp", {
-  apiKey: process.env.MCPSHIELD_API_KEY,
-  mode: "mcp-sanitize",
-  minScore: 80,
+const check = await scanEndpoint("https://mcpshield.dev/mcp", {
+  mode: "mcp-sanitize", preview: true, minScore: 80
 });
-
-if (!result.ok) {
-  throw new Error(
-    `Blocked unsafe MCP server: ${result.verdict} (${result.trustScore}/100, Grade ${result.grade})`
-  );
-}
-
-const account = await getAccountStatus({ apiKey: process.env.MCPSHIELD_API_KEY });
-console.log(`Remaining scans today: ${account.remaining}/${account.daily_limit}`);
+console.log(check.verdict, check.coverage, check.measurementId);
+writeFileSync("report.sarif", JSON.stringify(asSarif(check)));
+if (!check.ok) process.exitCode = 1;
 ```
 
----
+Use `ok` for the combined decision. Read `executionStatus` and `settlementStatus` separately. `trustScore` can be null. `getAccountStatus()` uses the configured key. Do not copy raw reports or receipts into public logs.
 
-## CLI Reference
+## Read the result
 
-| Option | Default | Description |
+The examples use the public MCPShield.dev server. Substitute a public HTTPS endpoint you control or have permission to check. The client sends the URL to MCPShield.dev. Keep personal data, tokens, private hosts and secrets out of the URL.
+
+| Mode | Evidence required for approval | Passing verdict |
 | --- | --- | --- |
-| `scan <url>` | required | Public `https://` URL of the MCP server or A2A agent to audit |
-| `--mode` | `oracle` | `oracle` (trust score + drift/incident history), `mcp-sanitize` (tool-poisoning), or `audit` (7D conformance) |
-| `--min-score` | `75` | Minimum passing trust score (`0`–`100`); exits with code `1` if below threshold |
-| `--api-key` | `$MCPSHIELD_API_KEY` | MCPShield API key (`mcps_...`) |
-| `--sarif <file>` | — | Write a SARIF 2.1.0 report for GitHub Security / Code Scanning |
-| `--json` | `false` | Emit machine-readable JSON to stdout |
-| `--preview` | `false` | Force free preview mode without consuming daily API quota |
-| `--base-url` | `https://mcpshield.dev` | Override API host |
+| `mcp-sanitize` | Complete, non-empty list of advertised tools | `SAFE` |
+| `audit` | An A2A card and an observed RPC response meeting the audit policy | `PASS_SECURITY_GATE` |
+| `oracle` (default) | Current complete observation and history check | `ALLOW` |
 
-### CI/CD Exit Codes
+An approval also requires a numeric score at or above the configured minimum (75 by default in the CLI). A score is a policy band or rule result. It cannot predict how a server will respond to a future tool call. A review, an unknown verdict or missing evidence fails even at a threshold of zero.
 
-| Exit Code | Meaning |
-| --- | --- |
-| `0` | **PASS** — `trust_score >= --min-score` and `verdict !== "BLOCK"` |
-| `1` | **FAIL** — Security gate failed (blocks pull request merge) |
-| `2` | **ERROR / QUOTA** — Missing/invalid API key (`401`), quota reached (`402`/`429`), or network error |
+`--preview` sends no API key. A sanitizer preview can include a measured result. The Oracle preview reads history only, so it cannot approve the endpoint. For a current Oracle decision, supply `MCPSHIELD_API_KEY` through a secret manager and omit `--preview`. A network or export error exits with 2. A completed approval exits with 0. Other decisions, including an incomplete measurement, exit with 1.
 
----
+`--json --sarif report.sarif` uses one request. Compare `measurement_id` in the JSON with `runs[0].properties.measurement_id` in the file. The client generates that identifier to link the two formats. The service reports execution and settlement separately. A quota unit covers an accepted request and does not guarantee complete evidence.
 
-## GitHub Actions CI/CD Security Gate
+## Monitor changes
 
-Save as `.github/workflows/mcpshield.yml` and add `MCPSHIELD_API_KEY` under **Settings → Secrets and variables → Actions**:
+[Create a Free key](https://mcpshield.dev/pricing#free-email) and [follow a server](https://mcpshield.dev/dashboard). Free includes one daily HTTPS monitor per key. The 25 daily API units are shared across Free keys issued for the same normalized email address. We do not verify ownership of that address. Each key has separate private history. Keep it safe. The remaining count for one key is an upper bound.
 
-```yaml
-name: MCPShield Security Gate
-on:
-  pull_request:
-  schedule:
-    - cron: '0 6 * * *'
+In **Recorded details**, check the time and coverage of the metadata observation separately from the HTTPS result. Review field names and fingerprints against the publisher's release notes before accepting your own reference. The monitor never runs the target's tools.
 
-jobs:
-  mcpshield-audit:
-    runs-on: ubuntu-latest
-    permissions:
-      security-events: write
-    steps:
-      - name: Scan MCP server & export SARIF 2.1.0
-        env:
-          MCPSHIELD_API_KEY: ${{ secrets.MCPSHIELD_API_KEY }}
-        run: |
-          npx --yes --package=https://mcpshield.dev/downloads/mcpshield-dev-1.4.13.tgz mcpshield-dev scan "https://your-server.example/mcp" \
-            --mode mcp-sanitize \
-            --min-score 80 \
-            --sarif mcpshield.sarif
-      - name: Upload SARIF to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v4
-        if: always()
-        with:
-          sarif_file: mcpshield.sarif
-```
-
----
-
-## Security & License
-
-- **Zero dependencies:** uses only Node.js built-in `fetch`, `node:fs`, and `node:path`.
-- **SSRF-isolated scanning:** probes run remotely on MCPShield's isolated firewall; private, loopback, and cloud metadata IPs are blocked.
-- **License:** [MIT](./LICENSE).
+[Assessment method](https://mcpshield.dev/threats#method) · [Client and CI source](https://github.com/tomasztarlowski/mcpshield) · [Terms](https://mcpshield.dev/terms) · [Report a problem](mailto:security@mcpshield.dev)

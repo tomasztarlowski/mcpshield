@@ -1,126 +1,41 @@
-# MCPShield CLI (`mcpshield-dev`)
+# MCPShield.dev for Python
 
-**Zero-dependency Python CLI & CI/CD security scanner for Model Context Protocol (MCP) servers and Agent-to-Agent (A2A) endpoints.**
+Inspect public MCP tool definitions and A2A metadata. The CLI uses the Python standard library. Requires Python 3.9 or later.
 
-Detect hidden tool-poisoning directives, prompt-injection payloads, SSRF exposure, unsigned Agent Cards (RFC 8785 JWS), and post-audit schema rug-pulls before connecting Claude, Cursor, Windsurf, or autonomous agents to third-party MCP servers.
-
-- **Website & Live Directory:** [https://mcpshield.dev](https://mcpshield.dev)
-- **CLI & CI/CD Docs:** [https://mcpshield.dev/cli](https://mcpshield.dev/cli)
-- **Live Threat Feed & Rug-Pull Alerts:** [https://mcpshield.dev/threats](https://mcpshield.dev/threats)
-- **Free & Pro API Keys (25/day Free · 5,000/day Pro):** [https://mcpshield.dev/pricing](https://mcpshield.dev/pricing)
-- **GitHub Source & CI Action:** [https://github.com/tomasztarlowski/mcpshield](https://github.com/tomasztarlowski/mcpshield)
-- **2026 Empirical Security Study (69,759 Servers / 314 Incidents):** [MCP_SECURITY_REPORT_2026.md](https://github.com/tomasztarlowski/mcpshield/blob/main/docs/MCP_SECURITY_REPORT_2026.md)
-
----
-
-## Installation
-
-`mcpshield-dev` uses **zero third-party dependencies** (Python 3.9+ standard library only).
-
-```bash
-# Run instantly without installing (uv / pipx)
-uvx mcpshield-dev scan https://mcpshield.dev/mcp --min-score 80
-
-# Or install with pip
-python3 -m pip install mcpshield-dev
-mcpshield scan https://mcpshield.dev/mcp --min-score 80
+```sh
+uvx --from mcpshield-dev==1.4.15 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview --json --sarif report.sarif
 ```
 
----
+Alternatively install in a virtual environment.
 
-## Quick Start
-
-### 1. Instant preview scan (no API key required)
-
-```bash
-mcpshield scan https://your-server.example/mcp --min-score 80
+```sh
+python3 -m pip install --only-binary=:all: mcpshield-dev==1.4.15
+mcpshield --version
+mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
 ```
 
-### 2. Deep MCP tool-poisoning scan + SARIF 2.1.0 export
+Run `mcpshield account` to see your key's usage. The optional JSON output may include a receipt and the raw service response. Keep it out of public logs.
 
-Mint a **Free API key (25 scans/day, no card required)** or **Pro ($19/mo, 5,000 scans/day)** at [https://mcpshield.dev/pricing](https://mcpshield.dev/pricing):
+## Read the result
 
-```bash
-export MCPSHIELD_API_KEY="mcps_..."
+The examples use the public MCPShield.dev server. Substitute a public HTTPS endpoint you control or have permission to check. The client sends the URL to MCPShield.dev. Keep personal data, tokens, private hosts and secrets out of the URL.
 
-# Deep MCP tool-poisoning scan with SARIF 2.1.0 output
-mcpshield scan https://your-server.example/mcp \
-  --mode mcp-sanitize \
-  --min-score 80 \
-  --sarif mcpshield.sarif
-
-# Check your plan tier and remaining daily allowance
-mcpshield account
-```
-
-### 3. Machine-readable JSON output
-
-```bash
-mcpshield scan https://your-server.example/mcp --json
-```
-
----
-
-## CLI Reference
-
-| Option | Default | Description |
+| Mode | Evidence required for approval | Passing verdict |
 | --- | --- | --- |
-| `scan <url>` | required | Public `https://` URL of the MCP server or A2A agent to audit |
-| `--mode` | `oracle` | `oracle` (trust score + drift/incident history), `mcp-sanitize` (tool-poisoning scanner), or `audit` (7D conformance) |
-| `--min-score` | `75` | Minimum passing trust score (`0`–`100`); fails with exit code `1` if below threshold |
-| `--api-key` | `$MCPSHIELD_API_KEY` | MCPShield API key (`mcps_...`) |
-| `--sarif <file>` | — | Export a valid SARIF 2.1.0 report for GitHub Code Scanning |
-| `--json` | `false` | Print structured JSON output to stdout |
-| `--preview` | `false` | Run in free preview mode without consuming API quota |
-| `--timeout` | `25.0` | HTTP request timeout in seconds |
+| `mcp-sanitize` | Complete, non-empty list of advertised tools | `SAFE` |
+| `audit` | An A2A card and an observed RPC response meeting the audit policy | `PASS_SECURITY_GATE` |
+| `oracle` (default) | Current complete observation and history check | `ALLOW` |
 
-### Exit Codes (CI/CD Friendly)
+An approval also requires a numeric score at or above the configured minimum (75 by default in the CLI). A score is a policy band or rule result. It cannot predict how a server will respond to a future tool call. A review, an unknown verdict or missing evidence fails even at a threshold of zero.
 
-| Code | Meaning |
-| --- | --- |
-| `0` | **PASS** — `trust_score >= --min-score` and `verdict != BLOCK` |
-| `1` | **FAIL** — Security gate failed (`trust_score < --min-score` or `verdict == BLOCK`) |
-| `2` | **ERROR / QUOTA** — Missing/invalid API key (`401`), daily quota exceeded (`402`/`429`), or network error |
+`--preview` sends no API key. A sanitizer preview can include a measured result. The Oracle preview reads history only, so it cannot approve the endpoint. For a current Oracle decision, supply `MCPSHIELD_API_KEY` through a secret manager and omit `--preview`. A network or export error exits with 2. A completed approval exits with 0. Other decisions, including an incomplete measurement, exit with 1.
 
----
+`--json --sarif report.sarif` uses one request. Compare `measurement_id` in the JSON with `runs[0].properties.measurement_id` in the file. The client generates that identifier to link the two formats. The service reports execution and settlement separately. A quota unit covers an accepted request and does not guarantee complete evidence.
 
-## GitHub Actions CI/CD Security Gate
+## Monitor changes
 
-Save as `.github/workflows/mcpshield.yml` and set `MCPSHIELD_API_KEY` in repository secrets:
+[Create a Free key](https://mcpshield.dev/pricing#free-email) and [follow a server](https://mcpshield.dev/dashboard). Free includes one daily HTTPS monitor per key. The 25 daily API units are shared across Free keys issued for the same normalized email address. We do not verify ownership of that address. Each key has separate private history. Keep it safe. The remaining count for one key is an upper bound.
 
-```yaml
-name: MCPShield Security Gate
-on:
-  pull_request:
-  schedule:
-    - cron: '0 6 * * *'
+In **Recorded details**, check the time and coverage of the metadata observation separately from the HTTPS result. Review field names and fingerprints against the publisher's release notes before accepting your own reference. The monitor never runs the target's tools.
 
-jobs:
-  mcpshield-audit:
-    runs-on: ubuntu-latest
-    permissions:
-      security-events: write
-    steps:
-      - name: Scan MCP server and generate SARIF 2.1.0
-        env:
-          MCPSHIELD_API_KEY: ${{ secrets.MCPSHIELD_API_KEY }}
-        run: |
-          python3 -m pip install --no-cache-dir mcpshield-dev
-          mcpshield scan "https://your-server.example/mcp" \
-            --mode mcp-sanitize \
-            --min-score 80 \
-            --sarif mcpshield.sarif
-      - name: Upload SARIF to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v4
-        if: always()
-        with:
-          sarif_file: mcpshield.sarif
-```
-
----
-
-## Security & Privacy
-
-- Zero third-party Python dependencies (`urllib.request`, `json`, `argparse`, `pathlib` only).
-- All server probes run on MCPShield's SSRF-isolated infrastructure; private, loopback, and metadata IPs are blocked.
-- License: **MIT**.
+[Assessment method](https://mcpshield.dev/threats#method) · [Client and CI source](https://github.com/tomasztarlowski/mcpshield) · [Terms](https://mcpshield.dev/terms) · [Report a problem](mailto:security@mcpshield.dev)

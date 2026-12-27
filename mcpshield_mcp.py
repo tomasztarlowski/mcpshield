@@ -11,8 +11,16 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        # Never forward a bearer credential to a different address.
+        return None
+
+
+
 DEFAULT_ENDPOINT = os.getenv("MCPSHIELD_ENDPOINT", "https://mcpshield.dev/mcp")
-SERVER_VERSION = "1.4.13"
+SERVER_VERSION = "1.4.15"
 PROTOCOL_VERSION = "2025-03-26"
 
 TOOLS_SPEC: list[dict[str, Any]] = [
@@ -60,6 +68,12 @@ TOOLS_SPEC: list[dict[str, Any]] = [
                 "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
                 "target_url": {"type": "string"},
                 "detectors": {"type": "array", "items": {"type": "string"}},
+                "tools_scanned": {"type": "integer"},
+                "trust_score": {"type": ["integer", "null"]},
+                "grade": {"type": "string"},
+                "verdict": {"type": "string"},
+                "findings_count": {"type": "integer"},
+                "live_teaser": {"type": "object"},
                 "report": {"type": "object"},
                 "receipt": {"type": "object"},
                 "upgrade_via_x402": {"type": "object"},
@@ -179,6 +193,13 @@ TOOLS_SPEC: list[dict[str, Any]] = [
                 "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
                 "target_url": {"type": "string"},
                 "checks": {"type": "array", "items": {"type": "string"}},
+                "score": {"type": ["integer", "null"]},
+                "grade": {"type": "string"},
+                "verdict": {"type": "string"},
+                "findings_count": {"type": "integer"},
+                "badge_svg_url": {"type": "string"},
+                "seal_svg_url": {"type": "string"},
+                "live_teaser": {"type": "object"},
                 "report": {"type": "object"},
                 "receipt": {"type": "object"},
                 "upgrade_via_x402": {"type": "object"},
@@ -266,7 +287,7 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "route_a2a_agents",
-        "title": "Route & Rank Verified A2A/MCP Agents",
+        "title": "Route & Rank Indexed A2A/MCP Agents",
         "description": (
             "Search and rank live, online A2A, MCP, and x402 agents that match a specific task "
             "or capability query, scored by skill relevance, latency, reputation, and price ceiling. "
@@ -276,7 +297,7 @@ TOOLS_SPEC: list[dict[str, Any]] = [
             "when x402_payment ($0.005 USDC) is supplied."
         ),
         "annotations": {
-            "title": "Route & Rank Verified A2A/MCP Agents",
+            "title": "Route & Rank Indexed A2A/MCP Agents",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -324,7 +345,7 @@ TOOLS_SPEC: list[dict[str, Any]] = [
         "name": "get_agent_index_stats",
         "title": "Get Live Agent Index Statistics & Feed",
         "description": (
-            "Return aggregate live online A2A/MCP/x402 agent counts, 3 verified sample endpoints, "
+            "Return A2A/MCP/x402 directory counts, 3 sample endpoints, "
             "and multi-chain x402 pricing (Base, Arbitrum, Polygon, Solana USDC, TRON USDT) for "
             "exporting the complete live directory. Use when checking network coverage or fetching "
             "the full agent index snapshot. Do NOT use to search or rank agents for a specific task "
@@ -364,6 +385,18 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
 ]
 
+for spec in TOOLS_SPEC:
+    fields = spec["outputSchema"]["properties"]
+    fields.update({
+        "execution_status": {"type": "string", "enum": [
+            "completed", "preview", "incomplete", "payment_required", "offer_only", "error"]},
+        "settlement_status": {"type": "string", "enum": ["quota", "none", "verified", "simulation"]},
+    })
+    if spec["name"] == "get_agent_index_stats":
+        fields["agents_location"] = {
+            "type": "string", "description": "Full catalog rows are in the JSON string at content[0].text."
+        }
+
 
 def _post_jsonrpc(endpoint: str, payload: dict[str, Any]) -> dict[str, Any] | None:
     req = urllib.request.Request(
@@ -376,48 +409,82 @@ def _post_jsonrpc(endpoint: str, payload: dict[str, Any]) -> dict[str, Any] | No
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=25) as resp:
+    with urllib.request.build_opener(_NoRedirect()).open(req, timeout=25) as resp:
         if resp.status == 202:
             return None
         body = resp.read().decode("utf-8").strip()
         return json.loads(body) if body else None
 
 
-def handle_local_or_remote(msg: dict[str, Any], endpoint: str) -> dict[str, Any] | None:
-    """Handle MCP handshake & tool discovery locally (offline-safe) and forward tools/call to MCPShield."""
-    method = str(msg.get("method") or "")
-    req_id = msg.get("id")
+def _rpc_error(code, message, ident=None):
+    return {"jsonrpc": "2.0", "id": ident, "error": {"code": code, "message": message}}
 
+
+def handle_local_or_remote(msg, endpoint, *, batch=False):
+    """Discover locally. Only an individual, well-formed tool request can spend quota."""
+    if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
+        return _rpc_error(-32600, "Invalid Request")
+    method, ident, args = msg.get("method"), msg.get("id"), msg.get("params", {})
+    if ("method" not in msg and type(ident) in (str, int)
+            and ("result" in msg) != ("error" in msg)
+            and isinstance(msg.get("result", msg.get("error")), dict)):
+        return None
+    if not isinstance(method, str) or not method or "error" in msg or "result" in msg:
+        return _rpc_error(-32600, "Invalid Request")
+    if method.startswith("notifications/"):
+        if "id" in msg or not isinstance(args, dict):
+            return _rpc_error(-32600, "Invalid notification")
+        return None
+    if type(ident) not in (str, int):
+        return _rpc_error(-32600, "MCP requests require a string or integer id")
+    if not isinstance(args, dict):
+        return _rpc_error(-32602, "Expected params object", ident)
+    result = {}
     if method == "initialize":
-        return {
-            "jsonrpc": "2.0",
-            "id": req_id,
-            "result": {
-                "protocolVersion": PROTOCOL_VERSION,
-                "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": {
-                    "name": "mcpshield",
-                    "version": SERVER_VERSION,
-                },
-            },
+        if batch:
+            return _rpc_error(-32600, "Initialize outside the batch", ident)
+        result = {
+            "protocolVersion": PROTOCOL_VERSION,
+            "capabilities": {"tools": {"listChanged": False}},
+            "serverInfo": {"name": "mcpshield", "version": SERVER_VERSION},
         }
-    if method == "notifications/initialized" or method.startswith("notifications/"):
-        return None
-    if method == "ping":
-        return {"jsonrpc": "2.0", "id": req_id, "result": {}}
-    if method == "tools/list":
-        return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS_SPEC}}
+    elif method == "tools/list":
+        if args.get("cursor") is not None:
+            return _rpc_error(-32602, "Unknown cursor", ident)
+        result = {"tools": TOOLS_SPEC}
+    elif method == "tools/call":
+        if batch:
+            return _rpc_error(-32602, "Send tool calls separately for independent accounting", ident)
+        if (not isinstance(args.get("name"), str)
+                or args["name"] not in {tool["name"] for tool in TOOLS_SPEC}
+                or not isinstance(args.get("arguments", {}), dict)
+                or not isinstance(args.get("_meta", {}), dict)):
+            return _rpc_error(-32602, "Invalid tool or arguments", ident)
+        try:
+            reply = _post_jsonrpc(endpoint, msg)
+        except (OSError, ValueError, RecursionError):
+            return _rpc_error(-32000, "Upstream MCPShield request failed", ident)
+        if (not isinstance(reply, dict) or reply.get("jsonrpc") != "2.0"
+                or type(reply.get("id")) is not type(ident) or reply["id"] != ident
+                or ("result" in reply) == ("error" in reply)
+                or not isinstance(reply.get("result", reply.get("error")), dict)):
+            return _rpc_error(-32000, "Unexpected upstream response", ident)
+        return reply
+    elif method != "ping":
+        return _rpc_error(-32601, "Method not found", ident)
+    return {"jsonrpc": "2.0", "id": ident, "result": result}
 
-    try:
-        return _post_jsonrpc(endpoint, msg)
-    except Exception as exc:
-        if "id" in msg:
-            return {
-                "jsonrpc": "2.0",
-                "id": req_id,
-                "error": {"code": -32000, "message": f"Upstream MCPShield error: {exc}"},
-            }
-        return None
+
+def _dispatch(msg, endpoint):
+    if not isinstance(msg, list):
+        return handle_local_or_remote(msg, endpoint)
+    if not 1 <= len(msg) <= 16:
+        return _rpc_error(-32600, "Expected a batch of 1 to 16 messages")
+    replies = [reply for item in msg if (reply := handle_local_or_remote(item, endpoint, batch=True))]
+    ids = [r["id"] for r in replies if r["id"] is not None]
+    if len(set(ids)) != len(ids):
+        return _rpc_error(-32600, "Duplicate request id")
+    return replies or None
 
 
 def run_stdio_bridge(endpoint: str) -> None:
@@ -428,11 +495,9 @@ def run_stdio_bridge(endpoint: str) -> None:
             continue
         try:
             msg = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(msg, dict):
-            continue
-        reply = handle_local_or_remote(msg, endpoint)
+            reply = _dispatch(msg, endpoint)
+        except (ValueError, RecursionError):
+            reply = _rpc_error(-32700, "Parse error")
         if reply is not None:
             sys.stdout.write(json.dumps(reply, ensure_ascii=False) + "\n")
             sys.stdout.flush()
@@ -442,7 +507,7 @@ def run_preview_scan(target_url: str, base_url: str = "https://mcpshield.dev") -
     q = urllib.parse.urlencode({"url": target_url, "preview": "1"})
     url = f"{base_url.rstrip('/')}/api/x402/mcp-sanitize?{q}"
     req = urllib.request.Request(url, headers={"User-Agent": f"mcpshield-mcp-bridge/{SERVER_VERSION}"})
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with urllib.request.build_opener(_NoRedirect()).open(req, timeout=15) as resp:
         print(resp.read().decode("utf-8"))
 
 
@@ -451,8 +516,153 @@ def _fetch_json(url: str, headers: dict[str, str] | None = None, timeout: int = 
     if headers:
         hdrs.update(headers)
     req = urllib.request.Request(url, headers=hdrs)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with urllib.request.build_opener(_NoRedirect()).open(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+# BEGIN scan contract - also used by the standalone bridge
+def _object(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _uint(value, high=100):
+    return int(value) if type(value) in (float, int) and 0 <= value <= high and value == int(value) else None
+
+
+def _label(value, fallback):
+    return value if (isinstance(value, str) and 0 < len(value) <= 64
+                     and all(c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_+-/" for c in value)) else fallback
+
+
+def _complete_envelope(doc):
+    return (doc.get("ok", True) is True and not doc.get("error")
+            and doc.get("isError", False) is False and not doc.get("payment_required")
+            and doc.get("success", True) is True and doc.get("review_complete", True) is True
+            and doc.get("execution_status", "completed") in ("completed", "preview")
+            and not doc.get("incomplete_modules") and not doc.get("incomplete")
+            and ("checks_run" not in doc or bool(_uint(doc["checks_run"], 100000)))
+            and ("coverage" not in doc or doc["coverage"] in ("COMPLETE", "OBSERVED"))
+            and doc.get("probed", True) is True
+            and doc.get("mode", "free_preview") in (
+                "free_preview", "paid_oracle_verified", "paid_x402_mcp_sanitizer", "paid_x402_security_audit",
+                "paid_x402_tdqs_optimizer", "paid_x402_full_certification")
+            and doc.get("status", "completed") in ("completed", "COMPLETED", "ok", "OK"))
+
+
+def _execution(data):
+    status = data.get("execution_status")
+    return status if status in ("completed", "preview", "payment_required", "offer_only",
+                                "incomplete", "error") else "unknown"
+
+
+def _settlement(data):
+    status = data.get("settlement_status")
+    return status if status in ("quota", "verified", "simulation", "none") else "unknown"
+
+
+def _decision(payload, mode, minimum):
+    """Treat the transport result, measured coverage and policy as separate facts."""
+    data = _object(payload)
+    src = _object(data.get("report", data.get("live_teaser", data)))
+    raw = src.get("trust_score", src.get("score"))
+    score = _uint(raw)
+    verdict = _label(src.get("verdict"), "UNVERIFIED_ENDPOINT")
+    coverage = _label(src.get("coverage"), "NO_DATA")
+    findings = src.get("findings")
+    count = len(findings) if isinstance(findings, list) else (
+        _uint(src.get("findings_count", src.get("incidents_count")), 1000000) or 0)
+    expected = {"oracle": "ALLOW", "mcp-sanitize": "SAFE", "audit": "PASS_SECURITY_GATE"}.get(mode)
+    complete = (_complete_envelope(data) and _complete_envelope(src)
+                and coverage == ("OBSERVED" if mode == "audit" else "COMPLETE")
+                and score is not None
+                and (mode != "mcp-sanitize" or bool(_uint(src.get("tools_scanned"), 100000)))
+                and not ("report" in data and "live_teaser" in data)
+                and all(_uint(row[k]) == score for row in (src, data) for k in ("trust_score", "score") if k in row)
+                and ("verdict" not in data or data["verdict"] == verdict))
+    if not complete:
+        score = None
+        if coverage in ("COMPLETE", "OBSERVED"):
+            coverage = "INCOMPLETE"
+        if verdict in ("ALLOW", "SAFE", "PASS_SECURITY_GATE", "PASS"):
+            verdict = "UNVERIFIED_ENDPOINT"
+    grade = "N/A" if score is None else _label(src.get("grade"),
+        "A" if score >= 85 else "B" if score >= 75 else "C" if score >= 60 else "D")
+    passed = complete and verdict == expected and _uint(minimum) is not None and score >= minimum
+    return dict(passed=bool(passed), score=score, verdict=verdict, grade=grade,
+                coverage=coverage, complete=bool(complete), findings_count=count,
+                mode=mode, min_score=minimum, measurement_id=os.urandom(16).hex(),
+                execution_status=_execution(data), settlement_status=_settlement(data))
+
+
+def _sarif(decision, version, findings=None):
+    """Report one response. Never send another billable request for formatting."""
+    results = []
+    for finding in findings if isinstance(findings, list) else ():
+        text = _object(finding)
+        rule = _label(text.get("rule_id") or text.get("rule") or text.get("code"), "MCPSHIELD_FINDING")
+        results.append({"ruleId": rule, "level": "warning",
+                        "message": {"text": "Check the reported metadata signal: " + rule}})
+    if not decision["passed"]:
+        results.append({"ruleId": "MCPSHIELD_GATE", "level": "error",
+                        "message": {"text": "No approval: " + decision["verdict"] + " / " + decision["coverage"]}})
+    return {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0", "runs": [{
+        "tool": {"driver": {"name": "MCPShield.dev", "version": version}},
+        "properties": dict(decision, client_version=version),
+        "invocations": [{"executionSuccessful": decision["complete"]}],
+        "results": results}]}
+# END scan contract
+
+
+def _ci_decision(data, mode, minimum):
+    if mode not in ("tdqs", "full-cert"):
+        return _decision(data, mode, minimum)
+    result = _decision({}, mode, minimum)
+    result.update(execution_status=_execution(data), settlement_status=_settlement(data))
+    if mode == "tdqs":
+        source = _object(data.get("report", data))
+        raw = source.get("average_tdqs")
+        valid = (_complete_envelope(data) and _complete_envelope(source)
+                 and source.get("coverage") == "COMPLETE" and _uint(source.get("tools_evaluated"), 100000)
+                 and type(raw) in (float, int) and 0 <= raw <= 5
+                 and not any("verdict" in row for row in (source, data)))
+        if valid:
+            score = int(raw * 20)
+            result.update(score=score, verdict="QUALITY_MET" if score >= minimum else "REVIEW",
+                          passed=score >= minimum, coverage="COMPLETE", complete=True,
+                          grade=_label(source.get("grade"), "N/A"),
+                          findings_count=_uint(source.get("defects_count"), 100000) or 0)
+        return result
+
+    dossier = _object(data.get("dossier"))
+    a, m, t, j, c = (_object(dossier.get(k)) for k in (
+        "audit_7d", "mcp_sanitizer", "tdqs_optimizer", "jws_notary", "canary_drift"))
+    audit = _decision(a, "audit", minimum)
+    sanitize = _decision(m, "mcp-sanitize", minimum)
+    quality = _ci_decision(t, "tdqs", 0)
+    identity = _object(j.get("existing_jws"))
+    complete = (all(_complete_envelope(x) for x in (data, dossier, a, m, t, c))
+                and _complete_envelope({k:v for k,v in j.items() if k != "coverage"})
+                and dossier.get("coverage") == "COMPLETE" and dossier.get("incomplete_modules") == []
+                and audit["complete"] and sanitize["complete"] and quality["complete"]
+                and j.get("coverage") == "DISCOVERED" and j.get("card_discovered") is True
+                and c.get("review_complete") is True and c.get("has_comparison") is True
+                and c.get("reachable") is True and c.get("manifest_coverage") == "COMPLETE"
+                and c.get("reference_incomplete") is False)
+    statuses = [x.get("verdict") for x in (data, dossier, a, m, t, j, c)]
+    blocked = any(v in ("BLOCK", "RUG_PULL_ALERT") for v in statuses)
+    allowed = (complete and audit["passed"] and sanitize["passed"]
+               and all("verdict" not in x for x in (data, dossier, t, j))
+               and identity.get("valid") is True and c.get("verdict") == "STABLE"
+               and c.get("drifted") is False and c.get("sla_degraded") is False
+               and not c.get("poisoning_findings"))
+    score = min(audit["score"], sanitize["score"]) if complete else None
+    result.update(passed=bool(allowed), score=score,
+                  coverage="COMPLETE" if complete else "OFFER_ONLY" if data.get("coverage") == "OFFER_ONLY" else "INCOMPLETE",
+                  complete=bool(complete),
+                  verdict="BLOCK" if blocked else "PASS_SECURITY_GATE" if allowed else "REVIEW",
+                  findings_count=audit["findings_count"] + sanitize["findings_count"])
+    return result
+
 
 
 def run_ci_gate(
@@ -480,140 +690,45 @@ def run_ci_gate(
         "audit": "/api/x402/audit",
         "tdqs": "/agents/tdqs-optimizer/analyze",
         "full-cert": "/api/x402/full-certification",
+        "oracle": "/api/v1/oracle/check",
     }
     if mode_norm not in path_map:
         print(f"Unsupported --mode: {mode_norm}", file=sys.stderr)
         return 2
 
     query_url = f"{base}{path_map[mode_norm]}?{urllib.parse.urlencode(params)}"
-    data = _fetch_json(query_url, headers=headers)
+    if _uint(min_score) is None:
+        print("Threshold must be an integer from 0 to 100.", file=sys.stderr)
+        return 2
+    try:
+        data = _fetch_json(query_url, headers=headers)
+        if not isinstance(data, dict):
+            raise ValueError("Invalid response shape")
+        result = _ci_decision(data, mode_norm, min_score)
+        if sarif_out:
+            src = _object(data.get("report", data.get("live_teaser", data)))
+            os.makedirs(os.path.dirname(os.path.abspath(sarif_out)), exist_ok=True)
+            with open(sarif_out, "w", encoding="utf-8") as fh:
+                json.dump(_sarif(result, SERVER_VERSION, src.get("findings")), fh, indent=2)
+        points = str(result["score"]) if result["score"] is not None else "N/A"
+        summary = (f"### MCPShield.dev / {mode_norm}\n\n"
+                   f"Decision: {result['verdict']} | Coverage: {result['coverage']} | Score: {points}\n\n"
+                   f"Measurement: {result['measurement_id']} | Client: {SERVER_VERSION}\n")
+        for path, how in ((summary_out, "w"), (os.getenv("GITHUB_STEP_SUMMARY"), "a")):
+            if path:
+                with open(path, how, encoding="utf-8") as fh:
+                    fh.write(summary)
+        output = os.getenv("GITHUB_OUTPUT")
+        if output:
+            with open(output, "a", encoding="utf-8") as fh:
+                for key in ("score", "verdict", "grade", "findings_count", "coverage", "measurement_id"):
+                    fh.write(f"{key.replace('_', '-')}={points if key == 'score' else result[key]}\n")
+        print(json.dumps(dict(result, target_url=target_url, client_version=SERVER_VERSION), indent=2))
+        return 0 if result["passed"] else 1
+    except (OSError, ValueError, RecursionError) as exc:
+        print(f"MCPShield could not complete the run ({type(exc).__name__}).", file=sys.stderr)
+        return 2
 
-    score = 0
-    grade = "N/A"
-    verdict = "UNKNOWN"
-    findings_count = 0
-
-    if mode_norm == "mcp-sanitize":
-        src = data.get("report") if isinstance(data.get("report"), dict) else (data.get("live_teaser") or data)
-        score = int(round(float(src.get("trust_score", data.get("trust_score", 0)) or 0)))
-        grade = str(src.get("grade") or data.get("grade") or "N/A")
-        verdict = str(src.get("verdict") or data.get("verdict") or "UNKNOWN")
-        findings_count = int(src.get("findings_count", len(src.get("findings") or [])) or 0)
-    elif mode_norm == "audit":
-        src = data.get("report") if isinstance(data.get("report"), dict) else (data.get("live_teaser") or data)
-        score = int(round(float(src.get("score", data.get("score", 0)) or 0)))
-        grade = str(src.get("grade") or data.get("grade") or "N/A")
-        verdict = str(src.get("verdict") or data.get("verdict") or "UNKNOWN")
-        findings_count = int(src.get("findings_count", len(src.get("findings") or [])) or 0)
-    elif mode_norm == "tdqs":
-        src = data.get("report") if isinstance(data.get("report"), dict) else data
-        tdqs_val = float(src.get("average_tdqs", 0.0) or 0.0)
-        score = int(round((tdqs_val / 5.0) * 100.0))
-        grade = str(src.get("grade") or "N/A")
-        verdict = "PASS" if score >= min_score else "REVIEW"
-        findings_count = int(src.get("defects_count", 0) or 0)
-    else:
-        dossier = data.get("dossier") if isinstance(data.get("dossier"), dict) else {}
-        if dossier:
-            a7 = dossier.get("audit_7d") or {}
-            ms = dossier.get("mcp_sanitizer") or {}
-            s1 = float(a7.get("score", 100) or 100)
-            s2 = float(ms.get("trust_score", 100) or 100)
-            score = int(round(min(s1, s2)))
-            grade = str(ms.get("grade") or a7.get("grade") or "A")
-            verdict = "BLOCK" if str(ms.get("verdict") or "") == "BLOCK" else ("PASS" if score >= min_score else "REVIEW")
-            findings_count = len(a7.get("findings") or []) + len(ms.get("findings") or [])
-        else:
-            score = 100
-            grade = "PREVIEW"
-            verdict = "PREVIEW_READY"
-            findings_count = 0
-
-    if sarif_out:
-        sarif_doc: dict[str, Any]
-        if mode_norm in {"mcp-sanitize", "audit"}:
-            s_params = dict(params)
-            s_params["format"] = "sarif"
-            sarif_url = f"{base}{path_map[mode_norm]}?{urllib.parse.urlencode(s_params)}"
-            sarif_doc = _fetch_json(sarif_url, headers=headers)
-        else:
-            results = []
-            if findings_count > 0 or verdict == "BLOCK":
-                results.append(
-                    {
-                        "ruleId": f"MCPSHIELD_{mode_norm.upper()}",
-                        "level": "error" if verdict == "BLOCK" else "warning",
-                        "message": {"text": f"MCPShield {mode_norm}: score={score}/100 ({grade}, {verdict}), findings={findings_count}"},
-                        "locations": [{"physicalLocation": {"artifactLocation": {"uri": target_url}}}],
-                    }
-                )
-            sarif_doc = {
-                "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
-                "version": "2.1.0",
-                "runs": [
-                    {
-                        "tool": {
-                            "driver": {
-                                "name": f"MCPShield ({mode_norm})",
-                                "version": SERVER_VERSION,
-                                "informationUri": f"{base}/about",
-                                "rules": [],
-                            }
-                        },
-                        "results": results,
-                    }
-                ],
-            }
-        with open(sarif_out, "w", encoding="utf-8") as fh:
-            json.dump(sarif_doc, fh, indent=2)
-
-    q_enc = urllib.parse.quote(target_url, safe="")
-    summary_md = "\n".join(
-        [
-            f"### MCPShield Security Gate (`{mode_norm}`)",
-            "",
-            f"[![MCPShield 7D Trust Badge]({base}/agents/shield/badge.svg?url={q_enc})]({base}/about)",
-            "",
-            "| Metric | Value |",
-            "| --- | --- |",
-            f"| **Target URL** | `{target_url}` |",
-            f"| **Score** | `{score}/100` (min `{min_score}`) |",
-            f"| **Grade** | `{grade}` |",
-            f"| **Verdict** | `{verdict}` |",
-            f"| **Findings** | `{findings_count}` |",
-            "",
-            f"[Open Live Scanner & Badges]({base}/about?url={q_enc}&mode={mode_norm}#scanner) · [Live Trust Directory]({base}/directory)",
-            "",
-        ]
-    )
-    if summary_out:
-        with open(summary_out, "w", encoding="utf-8") as fh:
-            fh.write(summary_md)
-    gh_summary = os.getenv("GITHUB_STEP_SUMMARY")
-    if gh_summary:
-        with open(gh_summary, "a", encoding="utf-8") as fh:
-            fh.write(summary_md + "\n")
-
-    gh_output = os.getenv("GITHUB_OUTPUT")
-    if gh_output:
-        with open(gh_output, "a", encoding="utf-8") as fh:
-            fh.write(f"score={score}\n")
-            fh.write(f"grade={grade}\n")
-            fh.write(f"verdict={verdict}\n")
-            fh.write(f"findings-count={findings_count}\n")
-
-    result_obj = {
-        "target_url": target_url,
-        "mode": mode_norm,
-        "score": score,
-        "min_score": min_score,
-        "grade": grade,
-        "verdict": verdict,
-        "findings_count": findings_count,
-        "passed": (score >= min_score and verdict != "BLOCK"),
-    }
-    print(json.dumps(result_obj, indent=2))
-    return 0 if result_obj["passed"] else 1
 
 
 def main() -> None:
@@ -633,11 +748,11 @@ def main() -> None:
     parser.add_argument(
         "--ci-gate",
         metavar="TARGET_URL",
-        help="Run CI security gate against a public MCP/A2A endpoint (exits non-zero if below --min-score or BLOCK)",
+        help="Run CI security gate against a public MCP/A2A endpoint (exits non-zero unless the check is complete and approved)",
     )
     parser.add_argument(
         "--mode",
-        choices=["mcp-sanitize", "audit", "tdqs", "full-cert"],
+        choices=["mcp-sanitize", "audit", "tdqs", "full-cert", "oracle"],
         default="mcp-sanitize",
         help="Security gate scan mode (default: mcp-sanitize)",
     )

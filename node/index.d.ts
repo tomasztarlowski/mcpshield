@@ -21,6 +21,8 @@ export interface ScanReceipt {
   tier?: string;
   remaining_calls_today?: number;
   daily_limit?: number;
+  remaining_scope?: "key" | "key_upper_bound";
+  quota_scope?: "key" | "declared_address";
   [key: string]: unknown;
 }
 
@@ -28,7 +30,13 @@ export interface ScanResult {
   ok: boolean;
   targetUrl: string;
   mode: string;
-  trustScore: number;
+  trustScore: number | null;
+  complete: boolean;
+  coverage: string;
+  measurementId: string;
+  clientVersion: string;
+  executionStatus: "completed" | "preview" | "incomplete" | "payment_required" | "offer_only" | "error" | "unknown";
+  settlementStatus: "quota" | "verified" | "simulation" | "none" | "unknown";
   grade: string;
   verdict: Verdict | string;
   findingsCount: number;
@@ -45,8 +53,12 @@ export interface AccountStatus {
   total_calls: number;
   used: number;
   remaining: number;
+  remaining_scope?: "key" | "key_upper_bound";
+  quota_scope?: "key" | "declared_address";
   status: string;
 }
+
+export declare function asSarif(result: ScanResult): Record<string, unknown>;
 
 export declare function scanEndpoint(
   targetUrl: string,

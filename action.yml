@@ -1,5 +1,5 @@
-name: "MCPShield — MCP & A2A Security Gate"
-description: "Scan remote MCP & A2A servers for tool-poisoning, prompt injection, 7D conformance, and SARIF 2.1.0 CI gating."
+name: "MCPShield - MCP & A2A Security Gate"
+description: "Evaluate public MCP and A2A metadata. Require a measured result and write SARIF from the same observation."
 author: "MCPShield (mcpshield.dev)"
 branding:
   icon: "shield"
@@ -10,7 +10,7 @@ inputs:
     description: "Public HTTPS URL of the MCP or A2A server to scan"
     required: true
   mode:
-    description: "Scan mode: mcp-sanitize, audit, tdqs, or full-cert"
+    description: "Scan mode: mcp-sanitize, audit, oracle, tdqs, or full-cert"
     required: false
     default: "mcp-sanitize"
   min-score:
@@ -27,14 +27,20 @@ inputs:
     default: ""
 
 outputs:
+  coverage:
+    description: "Whether sufficient observations were returned"
+    value: ${{ steps.gate.outputs.coverage }}
+  measurement-id:
+    description: "Client-side identifier shared with the SARIF record"
+    value: ${{ steps.gate.outputs.measurement-id }}
   score:
-    description: "Computed security or quality score (0-100)"
+    description: "Observed score (0-100), or N/A if incomplete"
     value: ${{ steps.gate.outputs.score }}
   grade:
-    description: "Letter grade (A+, A, B, C, D)"
+    description: "Observed grade, or N/A if unavailable"
     value: ${{ steps.gate.outputs.grade }}
   verdict:
-    description: "Security verdict (SAFE, PASS_SECURITY_GATE, REVIEW, BLOCK)"
+    description: "Mode-specific verdict. Use the job exit code to enforce the gate."
     value: ${{ steps.gate.outputs.verdict }}
   findings-count:
     description: "Number of detected findings or TDQS defects"
@@ -48,9 +54,13 @@ runs:
       shell: bash
       env:
         MCPSHIELD_X402_PAYMENT: ${{ inputs.x402-payment }}
+        TARGET_URL: ${{ inputs.target-url }}
+        CHECK_MODE: ${{ inputs.mode }}
+        MIN_SCORE: ${{ inputs.min-score }}
+        SARIF_OUT: ${{ inputs.sarif-file }}
       run: |
-        ARGS=(--ci-gate "${{ inputs.target-url }}" --mode "${{ inputs.mode }}" --min-score "${{ inputs.min-score }}")
-        if [ -n "${{ inputs.sarif-file }}" ]; then
-          ARGS+=(--sarif-out "${{ inputs.sarif-file }}")
+        ARGS=(--ci-gate "$TARGET_URL" --mode "$CHECK_MODE" --min-score "$MIN_SCORE")
+        if [ -n "$SARIF_OUT" ]; then
+          ARGS+=(--sarif-out "$SARIF_OUT")
         fi
-        python3 "${{ github.action_path }}/mcpshield_mcp.py" "${ARGS[@]}"
+        python3 "$GITHUB_ACTION_PATH/mcpshield_mcp.py" "${ARGS[@]}"

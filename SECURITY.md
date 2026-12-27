@@ -1,10 +1,11 @@
-# Security Policy
+# Security and privacy
 
-## Scope & Architecture
-MCPShield (`mcpshield.dev`, `dev.mcpshield/*`) operates as a stateless, SSRF-hardened Model Context Protocol (MCP) server and multi-agent A2A security fleet:
-- **Zero credential retention:** No user accounts, cookies, bearer tokens, or private prompts are logged or stored.
-- **SSRF isolation:** All outbound probes validate DNS resolution and block loopback, RFC 1918 private networks, link-local/cloud metadata (`169.254.169.254`), and NAT64 prefixes with IP-pinned TLS SNI.
-- **On-chain x402 v2 verification:** Strict on-chain receipt verification with SQLite anti-replay (`UNIQUE(network_key, tx_ref)`).
+Contact [security@mcpshield.dev](mailto:security@mcpshield.dev) to report a security problem privately. Include the affected release, command or public route, time in UTC and a minimal redacted example. Leave out credentials, customer records and live payment data.
 
-## Reporting a Vulnerability
-If you discover a security issue in `mcpshield_mcp.py` or `https://mcpshield.dev`, please open a confidential security advisory via [GitHub Security Advisories](https://github.com/tomasztarlowski/mcpshield/security/advisories/new) or file an issue at [github.com/tomasztarlowski/mcpshield/issues](https://github.com/tomasztarlowski/mcpshield/issues).
+## Boundaries
+
+* The scanner sends a public URL to MCPShield.dev. Use addresses you control or can review with permission. The hosted service records observations, quota counters, alert histories and account records. See [privacy](https://mcpshield.dev/privacy).
+* The stdio bridge can list tools offline. It sends a tool call and its supplied arguments to the configured endpoint. Do not send API keys or payment proofs to an untrusted endpoint. The CLI ignores a configured key in preview mode.
+* CI scans require a measured result. Pin the reviewed action commit and keep the target fixed. A receipt proves neither server safety nor permission to run a tool. A network error after sending a request may leave its payment state uncertain. Check your usage before retrying.
+* The outbound policy evaluator only sees the supplied call. The integrating client must enforce the response. A metadata scan has no visibility into a tool's future runtime output.
+* For a disputed public observation, include the record ID and a public change note. Previously recorded events can be corrected while retaining the timeline.
