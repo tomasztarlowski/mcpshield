@@ -1,95 +1,171 @@
-name: Publish Packages (PyPI & npm)
+name: Check packages and publish releases
 
+# Branch pushes and "Run workflow" only check the build. Publishing requires
+# a stable published GitHub Release, its exact tag and a missing version.
 on:
   push:
-    tags:
-      - "v*.*.*"
+    branches: [main]
+    paths: [.github/workflows/publish.yml]
+  workflow_dispatch:
   release:
     types: [published]
-  workflow_dispatch:
-    inputs:
-      target:
-        description: "Which registries to publish to"
-        type: choice
-        default: both
-        options:
-          - both
-          - pypi
-          - npm
 
 permissions:
   contents: read
 
+concurrency:
+  group: packages-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  verify-versions:
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
-      version: ${{ steps.check.outputs.version }}
+      npm: ${{ steps.plan.outputs.npm }}
+      pypi: ${{ steps.plan.outputs.pypi }}
+      artifact: ${{ steps.bundle.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Verify Python & Node versions match
-        id: check
-        run: |
-          python3 - <<'PY'
-          import json, os, re, tomllib
-          from pathlib import Path
-
-          py_ver = tomllib.loads(Path("python/pyproject.toml").read_text())["project"]["version"]
-          cli_ver = re.search(r'^CLI_VERSION = "([0-9.]+)"', Path("python/mcpshield_cli/cli.py").read_text(), re.M)[1]
-          npm_ver = json.loads(Path("node/package.json").read_text())["version"]
-
-          assert py_ver == cli_ver == npm_ver, f"Version mismatch: pyproject={py_ver}, cli={cli_ver}, npm={npm_ver}"
-
-          ref = os.environ.get("GITHUB_REF_NAME", "")
-          if os.environ.get("GITHUB_REF_TYPE") == "tag" and ref.startswith("v"):
-              assert ref == f"v{py_ver}", f"Tag {ref} does not match package version v{py_ver}"
-
-          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
-              fh.write(f"version={py_ver}\n")
-          print(f"VERIFIED_VERSION={py_ver}")
-          PY
-
-  publish-pypi:
-    needs: verify-versions
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'both' || inputs.target == 'pypi'
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Build wheel and sdist
-        run: |
-          python -m pip install --upgrade build
-          python -m build python --outdir dist
-          ls -la dist
-      - name: Publish to PyPI via Trusted Publishing (OIDC)
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: dist/
-          skip-existing: true
-
-  publish-npm:
-    needs: verify-versions
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'both' || inputs.target == 'npm'
-    runs-on: ubuntu-latest
-    environment: npm
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - name: Publish mcpshield-dev to npm via OIDC Trusted Publishing
-        working-directory: node
+          package-manager-cache: false
+      - name: Check release identity and public registry records
+        id: plan
         run: |
-          npm install -g npm@latest
-          npm --version
-          npm publish --access public --provenance
+          python - <<'PY'
+          import json, os, re, tomllib, urllib.request
+          from pathlib import Path
+
+          def require(ok, message):
+              if not ok:
+                  raise SystemExit(message)
+
+          name = "mcpshield-dev"
+          repo = "https://github.com/tomasztarlowski/mcpshield"
+          py = tomllib.loads(Path("python/pyproject.toml").read_text())["project"]
+          node = json.loads(Path("node/package.json").read_text())
+          version = py["version"]
+          require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), "Expected a stable version")
+          require(py["name"] == node["name"] == name, "Package name mismatch")
+          require(py["urls"]["Repository"] == repo, "Python repository mismatch")
+          require(node["repository"]["url"] == "git+" + repo + ".git", "npm repository mismatch")
+          require(node["version"] == version, "Package versions differ")
+          for path, variable in [("python/mcpshield_cli/cli.py", "CLI_VERSION"),
+                                 ("node/bin/mcpshield.js", "const VERSION"),
+                                 ("node/index.js", "export const VERSION")]:
+              match = re.search(r'^' + variable + r' = "([^"]+)"', Path(path).read_text(), re.M)
+              require(match and match[1] == version, f"Version mismatch in {path}")
+          if os.environ["GITHUB_EVENT_NAME"] == "release":
+              require(os.environ["GITHUB_REF"] == f"refs/tags/v{version}", "Release tag mismatch")
+
+          def fetch(url):
+              with urllib.request.urlopen(url, timeout=20) as response:
+                  require(response.status == 200 and response.url == url, "Unexpected registry response")
+                  return json.load(response)
+
+          # A failed lookup or incomplete registry response must never authorize publication.
+          npm = fetch(f"https://registry.npmjs.org/{name}")
+          pypi = fetch(f"https://pypi.org/pypi/{name}/json")
+          require(npm["name"] == pypi["info"]["name"] == name, "Wrong registry package")
+          results = {}
+          for key, versions, latest in [("npm", npm["versions"], npm["dist-tags"]["latest"]),
+                                        ("pypi", pypi["releases"], pypi["info"]["version"])]:
+              require(isinstance(versions, dict) and latest in versions and versions[latest],
+                      f"Incomplete {key} index")
+              if version in versions:
+                  record = versions[version]
+                  if key == "npm":
+                      require(record["version"] == version and record["dist"]["integrity"]
+                              and not record.get("deprecated"), "Review the existing npm version")
+                  else:
+                      require(any(f["packagetype"] == "bdist_wheel" and not f["yanked"]
+                                  and f["digests"]["sha256"] for f in record), "Review the existing PyPI version")
+                  results[key] = "present"
+              else:
+                  require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", latest)
+                          and tuple(map(int, version.split("."))) > tuple(map(int, latest.split("."))),
+                          f"Refusing an older or ambiguous {key} version")
+                  results[key] = "missing"
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out, open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              for key, state in results.items():
+                  print(f"{key}={state}", file=out)
+                  line = f"{name} {version} on {key} - {state}"
+                  print(line)
+                  print(f"- {line}", file=summary)
+          PY
+      - name: Build distributions without publishing credentials
+        run: |
+          python -m pip install --only-binary=:all: build==1.6.1
+          python -m build --outdir "$PWD/dist/pypi" python
+          mkdir -p dist/npm
+          npm pack ./node --ignore-scripts --pack-destination dist/npm
+      - name: Save the distributions for this release
+        id: bundle
+        if: >-
+          github.event_name == 'release' && !github.event.release.prerelease &&
+          (steps.plan.outputs.npm == 'missing' || steps.plan.outputs.pypi == 'missing')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distributions-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 2
+
+  publish-pypi:
+    needs: check
+    if: >-
+      github.repository == 'tomasztarlowski/mcpshield' && github.event_name == 'release' &&
+      !github.event.release.prerelease && needs.check.outputs.pypi == 'missing' && needs.check.outputs.artifact != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.check.outputs.artifact }}
+          merge-multiple: true
+          path: dist/
+          digest-mismatch: error
+      - name: Publish with PyPI Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/pypi/
+
+  publish-npm:
+    needs: check
+    if: >-
+      github.repository == 'tomasztarlowski/mcpshield' && github.event_name == 'release' &&
+      !github.event.release.prerelease && needs.check.outputs.npm == 'missing' && needs.check.outputs.artifact != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.check.outputs.artifact }}
+          merge-multiple: true
+          path: dist/
+          digest-mismatch: error
+      - name: Publish with npm Trusted Publishing
+        run: |
+          node -e 'const [major, minor, patch] = process.argv[1].split(".").map(Number); if (!(major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1))))) throw Error("npm >=11.5.1 required")' "$(npm --version)"
+          files=(dist/npm/mcpshield-dev-*.tgz)
+          [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
+          npm publish "${files[0]}" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org/

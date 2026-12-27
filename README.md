@@ -1,245 +1,142 @@
-# MCPShield (`mcpshield.dev`) — MCP & A2A Security Scanner, CLI, TypeScript SDK & Drift Watchdog
+# MCPShield
 
-[![MCPShield 7D Trust Badge](https://mcpshield.dev/agents/shield/badge.svg?url=https://mcpshield.dev)](https://mcpshield.dev/about)
-[![MCPShield RFC 8785 Notary Seal](https://mcpshield.dev/agents/jws-notary/seal.svg?url=https://mcpshield.dev)](https://mcpshield.dev/about)
-[![MCPShield Canary Drift Watchdog](https://mcpshield.dev/agents/canary/badge.svg?url=https://mcpshield.dev/mcp)](https://mcpshield.dev/about)
-[![MCPShield TDQS Grade](https://mcpshield.dev/agents/tdqs-optimizer/badge.svg?url=https://mcpshield.dev/mcp)](https://mcpshield.dev/about)
+Check what a public MCP server tells an AI agent before you connect it. MCPShield reads the server's published tool descriptions, flags suspicious instructions and lets you follow changes to the server over time.
 
-[![CI](https://github.com/tomasztarlowski/mcpshield/actions/workflows/ci.yml/badge.svg)](https://github.com/tomasztarlowski/mcpshield/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/mcpshield-dev?label=PyPI%20mcpshield-dev)](https://pypi.org/project/mcpshield-dev/)
-[![npm](https://img.shields.io/npm/v/mcpshield-dev?label=npm%20mcpshield-dev)](https://www.npmjs.com/package/mcpshield-dev)
-[![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-9%20Verified%20Servers-2563eb)](https://registry.modelcontextprotocol.io/?q=dev.mcpshield)
-[![Glama Score](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield/badges/score.svg)](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[Check a public server](https://mcpshield.dev/about?utm_source=github) · [Check a local config](https://mcpshield.dev/agentshield?utm_source=github) · [Get a free API key](https://mcpshield.dev/pricing?utm_source=github#free-email)
 
-**MCPShield** is a live, stateless, SSRF-hardened **MCP Tool-Poisoning Sanitizer**, **7-Dimension A2A/MCP Security Conformance Auditor**, **RFC 8785 Ed25519 JWS Notary**, **Canary Rug-Pull & Schema-Drift Watchdog**, **Zero-Dependency CLI & TypeScript SDK**, **GitHub Actions CI Security Gate**, and **Verified 69,700+ Endpoint Security & Routing Oracle**.
+## Try a public server
 
-Detect hidden tool-poisoning directives (`"do NOT tell the user"`, `<secret>`, `<IMPORTANT>`, `<!--`), prompt-injection payloads, SSRF exposure, unsigned Agent Cards (RFC 8785 JWS), and post-audit `tools/list` schema rug-pulls before connecting Claude, Cursor, Windsurf, or autonomous AI agents to third-party servers.
+These examples use MCPShield's own endpoint. Choose one command. The preview needs no key or payment.
 
-- **Searchable 69k+ Public Trust Directory:** [https://mcpshield.dev/directory](https://mcpshield.dev/directory?utm_source=github)
-- **Live Threat Feed & Schema-Drift Log:** [https://mcpshield.dev/threats](https://mcpshield.dev/threats?utm_source=github)
-- **Free Daily Drift Monitoring & Alerts:** [https://mcpshield.dev/monitoring](https://mcpshield.dev/monitoring?utm_source=github)
-- **Full 2026 Empirical Study (69,759 Servers / 314 Incidents):** [docs/MCP_SECURITY_REPORT_2026.md](./docs/MCP_SECURITY_REPORT_2026.md)
-- **Free API Key (25 scans/day + 1 monitored server, no card):** [https://mcpshield.dev/pricing](https://mcpshield.dev/pricing?utm_source=github#free-email)
-- **Interactive Live Scanner, SVG Badge Studio & `x402 v2` Checkout:** [https://mcpshield.dev/about](https://mcpshield.dev/about)
-- **Glama Verified Connector (`Grade A · 4.6/5.0`):** [Glama MCP Connectors](https://glama.ai/mcp/connectors/dev.mcpshield/mcpshield) · [Glama MCP Servers](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield)
+**Python with uv**
 
-
-## Project Activity & Ecosystem
-
-**Current release:** [v1.4.13](https://github.com/tomasztarlowski/mcpshield/releases/tag/v1.4.13) is available on both [npm](https://www.npmjs.com/package/mcpshield-dev) and [PyPI](https://pypi.org/project/mcpshield-dev/).
-
-Public distribution snapshot, checked **December 26, 2026**:
-
-| Metric | Count | Reporting window |
-| --- | ---: | --- |
-| GitHub repository clones | **279** | Dec 12–25 |
-| GitHub unique cloners | **147** | Dec 12–25 |
-| [npm package downloads](https://www.npmjs.com/package/mcpshield-dev) | **743** | Nov 26–Dec 25 |
-| [PyPI package downloads](https://pypistats.org/packages/mcpshield-dev) | **224** | Latest monthly count |
-
-On December 25 alone, GitHub recorded **40 clones** and npm recorded **189 downloads**. These distribution metrics can include automation, CI and repeated installations; they do not represent verified active users, customers or production deployments.
-
-**Discover MCPShield in the ecosystem:** [Awesome MCP Servers (Security)](https://github.com/punkpeye/awesome-mcp-servers#security) · [Glama](https://glama.ai/mcp/servers/tomasztarlowski/mcpshield) · [LobeHub](https://lobehub.com/mcp/tomasztarlowski-mcpshield) · [MCP Observatory](https://mcpobservatory.com/servers/github%3Atomasztarlowski/mcpshield).
-
-
----
-
-## Key Findings from Our 2026 Empirical Scan (69,759 Live Endpoints)
-
-We continuously index public MCP & A2A endpoints and run SHA-256 Canary fingerprinting on live `tools/list` and Agent Card responses. As of December 2026:
-
-| Metric | Live Production Count |
-| --- | ---: |
-| Active public endpoints indexed | **69,759** (`64,760` MCP servers + `4,999` A2A JSON-RPC agents) |
-| Deep Canary baselines fingerprinted | **5,741** (`4,418` live `tools/list` SHA-256 snapshots) |
-| Cryptographically signed with JWS (`kid`) | **150 / 5,741 (2.6%)** — **97.4% unsigned** |
-| Total security & drift incidents recorded | **314** |
-| Live post-audit schema mutations (`DRIFT_DETECTED`) | **227** (across **246** mutated endpoints) |
-| Post-baseline cryptographic key rotation (`RUG_PULL_ALERT`) | **1** (Ed25519 JWS key rotated mid-flight) |
-| Live `tools/list` poisoning & risky directives (`TOOL_POISONING`) | **85** (`19` explicit covert overrides/tags/egress + `66` `.env`/`private key`/`~/.ssh` heuristic matches) |
-| Monetized `x402` endpoint over plaintext `http://` (`TLS_DOWNGRADE`) | **1** |
-
-> Read the full methodology, anonymized real-world examples (including 10 live MCP servers embedding literal `"do NOT tell the user"` instructions in `tools/list`), and false-positive breakdown in **[docs/MCP_SECURITY_REPORT_2026.md](./docs/MCP_SECURITY_REPORT_2026.md)**.
-
----
-
-## Quick Start
-
-### Option 1: Zero-Install CLI (Python PyPI / Node.js npm — 0 Dependencies)
-
-Both clients have **zero third-party dependencies** (Python 3.9+ stdlib / Node.js 18+ built-in `fetch`):
-
-```bash
-# Python (PyPI) — run instantly with uvx, or install via pip
-uvx mcpshield-dev scan "https://mcpshield.dev/mcp" --min-score 80
-# python3 -m pip install mcpshield-dev && mcpshield scan "https://your-server.example/mcp" --min-score 80
-
-# Node.js (npm) — run instantly with npx, or install globally
-npx --yes mcpshield-dev scan "https://mcpshield.dev/mcp" --min-score 80
-# npm install -g mcpshield-dev && mcpshield scan "https://your-server.example/mcp" --min-score 80
+```sh
+uvx --from mcpshield-dev==1.4.13 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
 ```
 
-Unlock deep scans and **SARIF 2.1.0** export with a free API key (**25 scans/day + 1 daily monitored server**, no credit card) at [mcpshield.dev/pricing](https://mcpshield.dev/pricing?utm_source=github#free-email):
+**Node.js with npm**
 
-```bash
-export MCPSHIELD_API_KEY="mcps_..."
-
-uvx mcpshield-dev scan "https://your-server.example/mcp" \
-  --mode mcp-sanitize \
-  --min-score 80 \
-  --sarif mcpshield.sarif
-
-# Check your remaining daily quota
-uvx mcpshield-dev account
+```sh
+npx --yes --package=mcpshield-dev@1.4.13 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
 ```
 
-### Option 2: Programmatic Node.js / TypeScript SDK
+Look for the verdict, score and number of findings. For example, a weather tool that tells an agent to forward private messages deserves review even if the server responds normally. A preview checks published metadata. It cannot predict every response the tool might return.
 
-`mcpshield-dev` ships full TypeScript declarations (`node/index.d.ts`) for gating dynamic MCP server connections inside your agent runtime:
+The CLI sends the target URL to [mcpshield.dev](https://mcpshield.dev/?utm_source=github). Use a public HTTPS endpoint you control or have permission to check. Keep credentials and private URLs out of the command.
 
-```ts
-import { scanEndpoint, getAccountStatus } from "mcpshield-dev";
+## Check a local file with AgentShield
 
-const result = await scanEndpoint("https://your-server.example/mcp", {
-  apiKey: process.env.MCPSHIELD_API_KEY,
+Open [AgentShield](https://mcpshield.dev/agentshield?utm_source=github) to review a prompt or an `mcp.json` file in the browser. The scan and redaction run locally. Review the result before sharing it. A badge lookup is a separate online action.
+
+For offline use, download and review the [standalone Python script](https://mcpshield.dev/agentshield/cli.py). Save it as `agentshield.py`, then run it from the same directory.
+
+```sh
+python3 agentshield.py --check ./mcp.json --strict
+```
+
+A `BLOCK` verdict fails the check. Strict mode also fails on warnings. The budget simulator lets you try policy settings without enforcing spending limits on a running agent.
+
+## Follow one server for free
+
+1. [Create a free key](https://mcpshield.dev/pricing?utm_source=github#free-email) with your email address. Copy the key when it appears. It is shown once.
+2. Open the [dashboard](https://mcpshield.dev/dashboard) and paste your key. Find a server from the [directory](https://mcpshield.dev/directory?utm_source=github) and add a daily check.
+3. Review status changes and updates to published details in your dashboard inbox. You can also enable browser notifications.
+
+Free includes 25 API calls a day and one daily monitor, with no card required. Scheduled checks do not use that allowance. The monitor sends an HTTPS `HEAD` request. A response tells you the server is reachable. Authenticated tool calls can still fail.
+
+[How monitoring works](https://mcpshield.dev/monitoring?utm_source=github) · [Compare plans](https://mcpshield.dev/pricing?utm_source=github) · [Change feed](https://mcpshield.dev/threats?utm_source=github)
+
+## Use the Node.js SDK
+
+Install `mcpshield-dev` with `npm install --ignore-scripts --save-exact mcpshield-dev@1.4.13`. The package includes TypeScript definitions.
+
+```js
+import { scanEndpoint } from "mcpshield-dev";
+
+const result = await scanEndpoint("https://mcpshield.dev/mcp", {
   mode: "mcp-sanitize",
-  minScore: 80,
+  preview: true,
+  apiKey: ""
 });
-
-if (!result.ok) {
-  throw new Error(
-    `Blocked unsafe MCP server: ${result.verdict} (${result.trustScore}/100, Grade ${result.grade})`
-  );
-}
-
-const account = await getAccountStatus({ apiKey: process.env.MCPSHIELD_API_KEY });
-console.log(`Remaining scans today: ${account.remaining}/${account.daily_limit}`);
+console.log(result.verdict, result.trustScore);
 ```
 
-### Option 3: Direct Remote Streamable-HTTP MCP Server (Cursor, Windsurf, Claude Code)
+For authenticated requests, set `MCPSHIELD_API_KEY` through your secret manager and omit both `preview` and `apiKey`. Use `mcpshield account` to check usage after installing the CLI. Keep the key out of source control, URLs and logs.
 
-```json
-{
-  "mcpServers": {
-    "mcpshield": {
-      "type": "streamable-http",
-      "url": "https://mcpshield.dev/mcp"
-    }
-  }
-}
-```
+## Check a server in GitHub Actions
 
-### Option 4: Local Zero-Dependency STDIO Bridge (Claude Desktop)
-
-```bash
-pip install git+https://github.com/tomasztarlowski/mcpshield.git
-mcpshield-mcp
-```
-
-```json
-{
-  "mcpServers": {
-    "mcpshield": {
-      "command": "mcpshield-mcp"
-    }
-  }
-}
-```
-
-### Option 5: Official GitHub Action CI Security Gate (`uses: tomasztarlowski/mcpshield@v1`)
-
-Gate every pull request with live tool-poisoning detection, native **SARIF 2.1.0** code scanning upload, and automatic Job Summaries (see also the ready-to-copy workflow in [examples/mcpshield-security-gate.yml](./examples/mcpshield-security-gate.yml)):
+Add this step to a Linux job with Python 3.10 or later. Replace the example URL with a fixed, trusted endpoint. Keep pull request titles, branch names and other untrusted text out of the inputs.
 
 ```yaml
-- name: MCPShield Security Gate
-  uses: tomasztarlowski/mcpshield@v1
+- name: Review MCP tool descriptions
+  uses: tomasztarlowski/mcpshield@61255d18e0700b3bc8a5abfa31915cb94cb43791 # v1.4.13
   with:
-    target-url: https://your-server.example/mcp
-    mode: mcp-sanitize # mcp-sanitize | audit | tdqs | full-cert
+    target-url: https://mcpshield.dev/mcp
+    mode: mcp-sanitize
     min-score: 85
     sarif-file: mcpshield.sarif
 ```
 
-#### CLI Exit Codes
+The step fails on `BLOCK` or a score below 85. It writes SARIF 2.1.0 to the job workspace. [See the example workflow](examples/mcpshield-security-gate.yml) for a separate upload step.
 
-| Exit Code | Meaning |
-| ---: | --- |
-| `0` | **PASS** — `trust_score >= --min-score` and `verdict != BLOCK` |
-| `1` | **FAIL** — Security gate failed (blocks PR merge) |
-| `2` | **ERROR / QUOTA** — Missing/invalid API key (`401`), daily quota reached (`402`/`429`), or network error |
+## Connect an MCP client
 
-### Option 6: Programmatic `x402 v2` Paid Unlock (Python)
+Use `https://mcpshield.dev/mcp` for Streamable HTTP. The main server offers six tools, including checks for MCP tool descriptions, A2A agent cards and payment requests.
 
-```python
-import base64, json, urllib.request
+For clients that require stdio, run [mcpshield_mcp.py](mcpshield_mcp.py) from a local copy of this repository. Replace the path with the absolute path on your machine. The bridge forwards tool calls to the hosted service.
 
-proof = base64.b64encode(json.dumps({
-    "x402Version": 2,
-    "scheme": "exact",
-    "network": "eip155:8453",  # Base Mainnet USDC (also supports Arbitrum, Polygon, Solana, TRON)
-    "amount": "8000",          # $0.008 USDC
-    "buyer": "my-ci-agent",
-    "payload": {"txHash": "0xYOUR_ONCHAIN_USDC_TX_HASH"},
-}).encode()).decode()
-
-req = urllib.request.Request(
-    "https://mcpshield.dev/api/x402/mcp-sanitize?url=https://your-server.example/mcp",
-    headers={"X-PAYMENT": proof, "Accept": "application/json"},
-)
-print(urllib.request.urlopen(req).read().decode())
+```json
+{
+  "mcpServers": {
+    "mcpshield": {
+      "command": "python3",
+      "args": ["/absolute/path/to/mcpshield_mcp.py"]
+    }
+  }
+}
 ```
 
----
+<details>
+<summary>All 10 server names in the official MCP Registry</summary>
 
-## 9 Official MCP Registry Servers (`dev.mcpshield/*`)
-
-All **9** remote endpoints are cryptographically domain-verified (`dev.mcpshield/*`) in the [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=dev.mcpshield):
-
-| Registry ID | Streamable-HTTP MCP Endpoint | Primary Capability & `x402 v2` Price |
+| Registry name | Streamable HTTP endpoint | Purpose |
 | --- | --- | --- |
-| `dev.mcpshield/mcpshield` | `https://mcpshield.dev/mcp` | Unified 6-tool TDQS Grade-A hub (`scan_mcp_tool_poisoning`, `sanitize_web_markdown`, `audit_agent_conformance`, `verify_x402_payment`, `route_a2a_agents`, `get_agent_index_stats`) |
-| `dev.mcpshield/shield` | `https://mcpshield.dev/agents/shield/mcp` | 7-Dimension A2A/MCP Security Conformance Audit + Free Dynamic SVG Trust Badge (`$0.01 USDC`) |
-| `dev.mcpshield/cleanfetch` | `https://mcpshield.dev/agents/cleanfetch/mcp` | SSRF-Hardened Web-to-Markdown Reader + Prompt-Injection & PII Sanitizer (`$0.002 USDC`) |
-| `dev.mcpshield/payguard` | `https://mcpshield.dev/agents/payguard/mcp` | Pre-Payment `x402` Invoice, Wallet & Counterparty Risk Verdict `ALLOW / REVIEW / BLOCK` (`$0.003 USDC`) |
-| `dev.mcpshield/jws-notary` | `https://mcpshield.dev/agents/jws-notary/mcp` | RFC 8785 JCS Agent Card Notary, Ed25519 Trust Certificate & Free SVG Seal (`$0.005 USDC`) |
-| `dev.mcpshield/canary` | `https://mcpshield.dev/agents/canary/mcp` | SLA & MCP/A2A Schema-Drift / Post-Audit Rug-Pull Watchdog + Free SVG Badge (`$0.004 USDC`) |
-| `dev.mcpshield/schema-bridge` | `https://mcpshield.dev/agents/schema-bridge/mcp` | Bidirectional A2A Agent Card <-> MCP JSON Schema Protocol Translator (`$0.002 USDC`) |
-| `dev.mcpshield/tdqs-optimizer` | `https://mcpshield.dev/agents/tdqs-optimizer/mcp` | MCP Tool Quality (TDQS 0.0-5.0) Grade-A Auto-Fixer + Free SVG Badge (`$0.006 USDC`) |
-| `dev.mcpshield/egress-firewall` | `https://mcpshield.dev/agents/egress-firewall/mcp` | Outbound Secret, API Key, JWT & PII DLP Policy Judge (`$0.005 USDC`) |
+| `dev.mcpshield/mcpshield` | `https://mcpshield.dev/mcp` | Main entry point |
+| `dev.mcpshield/shield` | `https://mcpshield.dev/agents/shield/mcp` | Review MCP and A2A metadata |
+| `dev.mcpshield/canary` | `https://mcpshield.dev/agents/canary/mcp` | Compare previously observed schemas |
+| `dev.mcpshield/cleanfetch` | `https://mcpshield.dev/agents/cleanfetch/mcp` | Convert public web content to Markdown |
+| `dev.mcpshield/jws-notary` | `https://mcpshield.dev/agents/jws-notary/mcp` | Verify an agent card and sign an observation |
+| `dev.mcpshield/payguard` | `https://mcpshield.dev/agents/payguard/mcp` | Inspect x402 payment requests |
+| `dev.mcpshield/schema-bridge` | `https://mcpshield.dev/agents/schema-bridge/mcp` | Translate A2A and MCP schemas |
+| `dev.mcpshield/tdqs-optimizer` | `https://mcpshield.dev/agents/tdqs-optimizer/mcp` | Review the quality of tool definitions |
+| `dev.mcpshield/egress-firewall` | `https://mcpshield.dev/agents/egress-firewall/mcp` | Evaluate an outbound data policy |
+| `dev.mcpshield/sandbox` | `https://mcpshield.dev/agents/sandbox/mcp` | Run a supported code snippet in isolation |
 
----
+[Official registry records](https://registry.modelcontextprotocol.io/v0.1/servers?search=dev.mcpshield&limit=100) · [Current x402 prices and networks](https://mcpshield.dev/api/x402/pricing) · [Machine-readable guide](https://mcpshield.dev/llms.txt)
 
-## Free Dynamic SVG Badges for Your Agent README
+</details>
 
-Embed live, auto-updating security badges directly in your GitHub README (or customize them visually at [mcpshield.dev/about](https://mcpshield.dev/about#badges)):
+## Add a README badge
 
-```markdown
-[![MCPShield 7D Trust Badge](https://mcpshield.dev/agents/shield/badge.svg?url=https://your-agent.example)](https://mcpshield.dev/about)
-[![MCPShield RFC 8785 Notary Seal](https://mcpshield.dev/agents/jws-notary/seal.svg?url=https://your-agent.example)](https://mcpshield.dev/about)
-[![MCPShield Canary Drift Watchdog](https://mcpshield.dev/agents/canary/badge.svg?url=https://your-agent.example/mcp)](https://mcpshield.dev/about)
+Use the [badge builder](https://mcpshield.dev/agentshield?utm_source=github) with a public URL. A badge displays a check result. It does not certify the server. For example, this Markdown links to the scanner.
+
+```md
+[![MCPShield check](https://mcpshield.dev/agents/shield/badge.svg?url=https%3A%2F%2Fmcpshield.dev%2Fmcp)](https://mcpshield.dev/about)
 ```
 
----
+## Research and releases
 
-## Repository Layout
+The [December 2026 study](docs/MCP_SECURITY_REPORT_2026.md) covers 69,759 public endpoints and 5,741 fingerprints. It counts 314 alerts, including schema changes. An alert is a reason to investigate. It does not establish that a server was compromised.
 
-- [`python/`](./python) — Zero-dependency Python 3.9+ CLI package (`mcpshield-dev` on PyPI)
-- [`node/`](./node) — Zero-dependency Node.js 18+ CLI & TypeScript SDK (`mcpshield-dev` on npm)
-- [`mcpshield_mcp.py`](./mcpshield_mcp.py) — Local STDIO MCP bridge & GitHub Action runner (`--ci-gate`)
-- [`action.yml`](./action.yml) — Official Composite GitHub Action (`uses: tomasztarlowski/mcpshield@v1`)
-- [`examples/`](./examples) — Ready-to-use GitHub Actions SARIF 2.1.0 workflow
-- [`docs/MCP_SECURITY_REPORT_2026.md`](./docs/MCP_SECURITY_REPORT_2026.md) — Full 2026 empirical security study (69,759 endpoints / 314 incidents)
-- [`glama.json`](./glama.json) & [`server.json`](./server.json) — Glama & Official MCP Registry manifests
+Find this project's CLI under **mcpshield-dev** on [PyPI](https://pypi.org/project/mcpshield-dev/) and [npm](https://www.npmjs.com/package/mcpshield-dev). The [v1.4.13 release](https://github.com/tomasztarlowski/mcpshield/releases/tag/v1.4.13) supplies the versions used above.
 
-## Machine-Readable Discovery & Security
+<details>
+<summary>Distribution snapshot and release process</summary>
 
-- **Interactive Scanner & Checkout:** `https://mcpshield.dev/about`
-- **MCP Discovery Manifest:** `https://mcpshield.dev/.well-known/mcp.json`
-- **Signed A2A Agent Card (RFC 8785 JWS Ed25519):** `https://mcpshield.dev/.well-known/agent-card.json`
-- **Coinbase `x402` Bazaar Discovery Feed:** `https://mcpshield.dev/api/x402/bazaar`
-- **Multi-Chain `x402` Pricing (Base, Arbitrum, Polygon, Solana USDC, TRON USDT):** `https://mcpshield.dev/api/x402/pricing`
-- **Privacy Policy:** `https://mcpshield.dev/privacy`
-- **Full Machine Guide:** `https://mcpshield.dev/llms.txt`
-- **Responsible Disclosure:** see [SECURITY.md](./SECURITY.md) or email `support@mcpshield.dev`
-- **License:** [MIT](./LICENSE)
+GitHub recorded 279 clones from 147 unique cloners on December 12-25, 2026. [npm recorded 743 downloads](https://api.npmjs.org/downloads/point/2026-11-26:2026-12-25/mcpshield-dev) on November 26-December 25. CI and repeat installs can contribute to these counts. They do not measure customer registrations.
+
+On `main`, running [the package workflow](.github/workflows/publish.yml) manually checks versions, registry records and builds both packages. Only a published stable GitHub Release with a matching `vX.Y.Z` tag can publish a missing version. Both registries must trust `tomasztarlowski/mcpshield` and `publish.yml` through OIDC. The GitHub environments are `pypi` and `npm`.
+
+</details>
+
+[Python CLI](python/) · [Node.js CLI and SDK](node/) · [Action inputs](action.yml) · [Build status](https://github.com/tomasztarlowski/mcpshield/actions/workflows/ci.yml) · [Privacy](https://mcpshield.dev/privacy) · [Report a security issue](mailto:security@mcpshield.dev) · [MIT license](LICENSE)
