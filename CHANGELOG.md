@@ -5,7 +5,6 @@
 * Read tool and card results separately in the [change history](https://mcpshield.dev/threats). Compare the first reference and the preceding sample. A visit to an address can leave an older finding open when the relevant evidence is missing.
 * Credential warnings and requests now have different handling in more English descriptions. The highest-priority matching rule explains a new decision. Previous restrictions and recorded observations are preserved. See [the method and its limits](docs/METHOD.md).
 * [AgentShield Guard](agentshield-guard-1.4.20.py) is a separate, optional local session filter. The CLI packages, GitHub Action and stdio bridge carry the same release number. Installing the CLI leaves session routing unchanged.
-* The Debian 13 service image retains the [glibc package advisory](https://security-tracker.debian.org/tracker/CVE-2026-146838). The image check found no locale definitions or compiled locales for this scenario. The advisory remains open. The Python and npm clients ship separately from that image.
 
 ## v1.4.15
 
@@ -13,7 +12,6 @@
 * Separate metadata observation time from HTTPS response time. A monitor can record per-field fingerprints and a reference accepted for that key. Public change records distinguish observations from confirmed actions.
 * Use the [version 2 alert and leaderboard contract](docs/METHOD.md) and migrate legacy filters explicitly. The leaderboard orders recent checks. The registry server version, release version and negotiated protocol are separate.
 * The stdio bridge matches the six main tool descriptions. Send tool requests separately. The HTTP descriptor moved to `/mcp/info`.
-* Deployment notice. The hosted Debian 13 image retains one HIGH package advisory for [CVE-2026-146838](https://security-tracker.debian.org/tracker/CVE-2026-146838). The image contains neither locale definition files nor compiled locales required for the reported scenario. The package finding remains open. The npm and PyPI clients do not include the hosted image.
 
 ## v1.4.14 (hosted service)
 
