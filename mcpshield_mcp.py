@@ -20,7 +20,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 DEFAULT_ENDPOINT = os.getenv("MCPSHIELD_ENDPOINT", "https://mcpshield.dev/mcp")
-SERVER_VERSION = "1.4.15"
+SERVER_VERSION = "1.4.20"
 PROTOCOL_VERSION = "2025-03-26"
 
 TOOLS_SPEC: list[dict[str, Any]] = [

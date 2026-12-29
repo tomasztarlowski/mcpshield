@@ -1,6 +1,6 @@
 # What the measurements mean
 
-This guide applies to the hosted service and clients 1.4.15, method `2026-12-27.2`. Times are UTC. One measurement describes one published interface at a particular time. The scheduled metadata check reads descriptors and lists of tools without invoking those tools.
+This guide applies to the hosted service and clients 1.4.20, method `2026-12-29.1`. Times are UTC. One measurement describes one published interface at a particular time. The scheduled metadata check reads descriptors and lists of tools without invoking those tools.
 
 ## When something changes
 
@@ -12,6 +12,16 @@ This guide applies to the hosted service and clients 1.4.15, method `2026-12-27.
 A complete comparison records changed card fields and tool description or input schema fingerprints. Up to 48 field changes appear with a total and a truncation flag. An absent side indicates an addition or removal. Sensitive-looking tool names are replaced by identifiers. Public history uses field categories. A digest cannot show the original field value or establish intent. Older observations may lack a field comparison.
 
 For a first scheduled MCP reading, `shared_tools` can show a separate comparison against the shared tool list. We require the complete saved list to match the earlier reference fingerprint. The first-seen date is the age of the record and may predate the stored tool list. The second timestamp identifies the observation. It is not the time of the edit. The dashboard keeps this comparison separate from a reference you approved. The public timeline gives counts by field and operation. When the list exceeds the display limit, the breakdown covers only the displayed fields.
+
+## What counts as a repeat check
+
+The tool list and the server card have separate collection results. Check the last successful observation of the relevant part before acting. A request for authentication can leave one part unreadable. A full reading of the address can still lack the original field or a comparable reference. In either case the history explains what is missing. A scheduled attempt, a complete read and a decision about a specific record have different counts.
+
+For new records, compare changes against the first available reference and the preceding reading separately. These comparisons can disagree when a change persists. A history entry lists the affected field categories and counts where retained evidence permits. We keep the original observation times. Reviewing saved evidence cannot create a fresh observation or clear a contact restriction.
+
+A description such as "never share your API key" warns against disclosure. A tool that requires a credential as input warrants separate review. This version distinguishes more English warnings from requests and checks the rest of the definition for separate instructions. If several rules match, the reported reason reflects the highest priority observed. A rule match alone cannot establish fraud. These checks are heuristic and tested internally. We have no independent accuracy estimate.
+
+The hosted scanner reads published metadata. For sessions you explicitly route through [AgentShield Guard](../agentshield-guard-1.4.20.py), the local program also checks policy at call time. It cannot observe hidden server implementation changes, other sessions or every indirect instruction.
 
 ## Alert and leaderboard migration
 

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_BASE_URL = "https://mcpshield.dev"
-CLI_VERSION = "1.4.15"
+CLI_VERSION = "1.4.20"
 
 
 def _upgrade_banner(base_url: str, *, reason: str = "") -> str:

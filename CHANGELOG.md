@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.20
+
+* Read tool and card results separately in the [change history](https://mcpshield.dev/threats). Compare the first reference and the preceding sample. A visit to an address can leave an older finding open when the relevant evidence is missing.
+* Credential warnings and requests now have different handling in more English descriptions. The highest-priority matching rule explains a new decision. Previous restrictions and recorded observations are preserved. See [the method and its limits](docs/METHOD.md).
+* [AgentShield Guard](agentshield-guard-1.4.20.py) is a separate, optional local session filter. The CLI packages, GitHub Action and stdio bridge carry the same release number. Installing the CLI leaves session routing unchanged.
+* The Debian 13 service image retains the [glibc package advisory](https://security-tracker.debian.org/tracker/CVE-2026-146838). The image check found no locale definitions or compiled locales for this scenario. The advisory remains open. The Python and npm clients ship separately from that image.
+
 ## v1.4.15
 
 * Replace earlier CLI, SDK and Action builds before using them to approve a job. Some older builds could pass a review, missing score or a quote for a check. Version 1.4.15 requires mode-specific evidence and an explicit affirmative decision. JSON and SARIF now share one request.

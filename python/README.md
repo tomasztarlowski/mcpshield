@@ -3,13 +3,13 @@
 Inspect public MCP tool definitions and A2A metadata. The CLI uses the Python standard library. Requires Python 3.9 or later.
 
 ```sh
-uvx --from mcpshield-dev==1.4.15 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview --json --sarif report.sarif
+uvx --from mcpshield-dev==1.4.20 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview --json --sarif report.sarif
 ```
 
 Alternatively install in a virtual environment.
 
 ```sh
-python3 -m pip install --only-binary=:all: mcpshield-dev==1.4.15
+python3 -m pip install --only-binary=:all: mcpshield-dev==1.4.20
 mcpshield --version
 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
 ```

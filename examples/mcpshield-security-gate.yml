@@ -15,7 +15,7 @@ jobs:
           TARGET_MCP_URL: ${{ vars.TARGET_MCP_URL }}
         run: |
           test -n "$TARGET_MCP_URL" || { echo "Set TARGET_MCP_URL first"; exit 2; }
-          python3 -m pip install --no-cache-dir --only-binary=:all: --no-deps mcpshield-dev==1.4.15
+          python3 -m pip install --no-cache-dir --only-binary=:all: --no-deps mcpshield-dev==1.4.20
           mcpshield scan "$TARGET_MCP_URL" \
             --mode mcp-sanitize \
             --min-score 80 \

@@ -11,13 +11,13 @@ These examples use MCPShield's own endpoint. Choose one command. The preview nee
 **Python with uv**
 
 ```sh
-uvx --from mcpshield-dev==1.4.15 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
+uvx --from mcpshield-dev==1.4.20 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
 ```
 
 **Node.js with npm**
 
 ```sh
-npx --yes --package=mcpshield-dev@1.4.15 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
+npx --yes --package=mcpshield-dev@1.4.20 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
 ```
 
 Look for the verdict, score and number of findings. For example, a weather tool that tells an agent to forward private messages deserves review even if the server responds normally. A preview checks published metadata. It cannot predict every response the tool might return.
@@ -36,6 +36,19 @@ python3 agentshield.py --check ./mcp.json --strict
 
 A `BLOCK` verdict fails the check. Strict mode also fails on warnings. The budget simulator lets you try policy settings without enforcing spending limits on a running agent.
 
+## Check a running tool session with AgentShield Guard
+
+[AgentShield Guard](agentshield-guard-1.4.20.py) is an optional local program for Python 3.11 or later on macOS and Linux. It checks an approved tool list and argument rules before forwarding a call. It can block replies that match suspicious instruction patterns. Only sessions routed through Guard receive these checks.
+
+Review the source and verify the checksum in this release before running the offline self-test.
+
+```sh
+echo 'c80a6b560a885d2117e9c7ed214d1afb003873b8da3d0cbdd38c6fe0f3079276  agentshield-guard-1.4.20.py' | shasum -a 256 -c -
+python3 -I agentshield-guard-1.4.20.py selftest
+```
+
+[Set up a policy](https://mcpshield.dev/agentshield#guard) for one server you control. A trusted local process runs with your permissions. For isolation, review the Linux container option first. Keep untrusted code out of the trusted process mode. A server can change its behavior while its tool list stays the same. Text checks can miss harmful replies or block harmless ones.
+
 ## Follow one server for free
 
 1. [Create a free key](https://mcpshield.dev/pricing?utm_source=github#free-email) with your email address. Copy the key when it appears. It is shown once.
@@ -50,7 +63,7 @@ A successful HTTPS response can coexist with an old or incomplete list of tools.
 
 ## Use the Node.js SDK
 
-Install `mcpshield-dev` with `npm install --ignore-scripts --save-exact mcpshield-dev@1.4.15`. The package includes TypeScript definitions.
+Install `mcpshield-dev` with `npm install --ignore-scripts --save-exact mcpshield-dev@1.4.20`. The package includes TypeScript definitions.
 
 ```js
 import { scanEndpoint } from "mcpshield-dev";
@@ -72,7 +85,7 @@ Add this step to a Linux job with Python 3.10 or later. Replace the example URL 
 
 ```yaml
 - name: Review MCP tool descriptions
-  uses: tomasztarlowski/mcpshield@v1.4.15
+  uses: tomasztarlowski/mcpshield@v1.4.20
   with:
     target-url: https://mcpshield.dev/mcp
     mode: mcp-sanitize
@@ -133,7 +146,7 @@ Use the [badge builder](https://mcpshield.dev/agentshield?utm_source=github) wit
 
 The [December snapshot and correction](docs/MCP_SECURITY_REPORT_2026.md) preserves the original aggregate counts and explains why an alert cannot establish a compromise. [The current methodology](docs/METHOD.md) describes the evidence, limits, and decision rules.
 
-Find this project's CLI under **mcpshield-dev** on [PyPI](https://pypi.org/project/mcpshield-dev/) and [npm](https://www.npmjs.com/package/mcpshield-dev). The [v1.4.15 release](https://github.com/tomasztarlowski/mcpshield/releases/tag/v1.4.15) supplies the versions used above.
+Find this project's CLI under **mcpshield-dev** on [PyPI](https://pypi.org/project/mcpshield-dev/) and [npm](https://www.npmjs.com/package/mcpshield-dev). The [v1.4.20 release](https://github.com/tomasztarlowski/mcpshield/releases/tag/v1.4.20) supplies the versions used above.
 
 <details>
 <summary>Distribution snapshot and release process</summary>

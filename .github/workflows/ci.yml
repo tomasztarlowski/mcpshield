@@ -40,7 +40,7 @@ jobs:
               check=True,
           )
           lines = [json.loads(l) for l in proc.stdout.strip().splitlines()]
-          assert lines[0]["result"]["serverInfo"]["version"] == "1.4.15"
+          assert lines[0]["result"]["serverInfo"]["version"] == "1.4.20"
           tools = lines[1]["result"]["tools"]
           assert len(tools) == 6, f"expected 6 tools, got {len(tools)}"
           for t in tools:
@@ -49,6 +49,10 @@ jobs:
               assert "Do NOT use" in t.get("description", "")
           print("CI STDIO VERIFICATION OK (6 TDQS tools)")
           PY
+      - name: Verify the standalone Guard and run its offline self-test
+        run: |
+          echo 'c80a6b560a885d2117e9c7ed214d1afb003873b8da3d0cbdd38c6fe0f3079276  agentshield-guard-1.4.20.py' | sha256sum -c -
+          python3 -I agentshield-guard-1.4.20.py selftest
       - name: Compare all clients using local responses
         run: python3 tests_gate.py
       - name: Run the composite action against our own endpoint
@@ -72,5 +76,5 @@ jobs:
           PY
       - name: Verify Python & Node CLI versions
         run: |
-          python3 python/mcpshield_cli/cli.py --version | grep -F "1.4.15"
-          node node/bin/mcpshield.js --version | grep -F "1.4.15"
+          python3 python/mcpshield_cli/cli.py --version | grep -F "1.4.20"
+          node node/bin/mcpshield.js --version | grep -F "1.4.20"
