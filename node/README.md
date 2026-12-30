@@ -3,10 +3,10 @@
 Inspect public MCP tool definitions and A2A metadata. The CLI and ESM SDK use built-in Node.js APIs. Requires Node.js 18 or later.
 
 ```sh
-npx --yes --package=mcpshield-dev@1.4.20 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview --json --sarif report.sarif
+npx --yes --package=mcpshield-dev@1.4.21 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview --json --sarif report.sarif
 ```
 
-For an application, install with `npm install --ignore-scripts --save-exact mcpshield-dev@1.4.20`. TypeScript declarations are included.
+For an application, install with `npm install --ignore-scripts --save-exact mcpshield-dev@1.4.21`. TypeScript declarations are included.
 
 ```js
 import { scanEndpoint, asSarif } from "mcpshield-dev";
@@ -32,7 +32,9 @@ The examples use the public MCPShield.dev server. Substitute a public HTTPS endp
 | `audit` | An A2A card and an observed RPC response meeting the audit policy | `PASS_SECURITY_GATE` |
 | `oracle` (default) | Current complete observation and history check | `ALLOW` |
 
-An approval also requires a numeric score at or above the configured minimum (75 by default in the CLI). A score is a policy band or rule result. It cannot predict how a server will respond to a future tool call. A review, an unknown verdict or missing evidence fails even at a threshold of zero.
+Oracle compares two observations under the same policy. It can approve an unchanged result or an isolated editorial change. For Oracle, omit `--min-score`. A numeric threshold cannot approve its current unscored decisions. The CLI checks that the returned fields agree and rejects a different reported endpoint. It relies on HTTPS for this decision. Checking a signed export against a trusted key is a separate step.
+
+Scored modes use a default minimum of 75 in this CLI. A score describes rule results. A review, an unknown verdict or missing evidence fails even at a threshold of zero. Use public URLs without credentials, queries or fragments. API keys work only with `https://mcpshield.dev`.
 
 `--preview` sends no API key. A sanitizer preview can include a measured result. The Oracle preview reads history only, so it cannot approve the endpoint. For a current Oracle decision, supply `MCPSHIELD_API_KEY` through a secret manager and omit `--preview`. A network or export error exits with 2. A completed approval exits with 0. Other decisions, including an incomplete measurement, exit with 1.
 
@@ -40,7 +42,7 @@ An approval also requires a numeric score at or above the configured minimum (75
 
 ## Monitor changes
 
-[Create a Free key](https://mcpshield.dev/pricing#free-email) and [follow a server](https://mcpshield.dev/dashboard). Free includes one daily HTTPS monitor per key. The 25 daily API units are shared across Free keys issued for the same normalized email address. We do not verify ownership of that address. Each key has separate private history. Keep it safe. The remaining count for one key is an upper bound.
+[Create a Free key](https://mcpshield.dev/pricing#free-email) and [follow a server](https://mcpshield.dev/dashboard). Free includes one daily HTTPS monitor per key. The 25 daily API units are shared across Free keys issued for the same normalized email address. We do not verify ownership of that address. Each key has separate private history. Save the one-time recovery code separately. The remaining count for one key is an upper bound.
 
 In **Recorded details**, check the time and coverage of the metadata observation separately from the HTTPS result. Review field names and fingerprints against the publisher's release notes before accepting your own reference. The monitor never runs the target's tools.
 

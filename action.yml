@@ -1,66 +1,102 @@
-name: "MCPShield - MCP & A2A Security Gate"
-description: "Evaluate public MCP and A2A metadata. Require a measured result and write SARIF from the same observation."
-author: "MCPShield (mcpshield.dev)"
+name: "MCPShield - MCP and A2A checks"
+description: "Check a public endpoint once, apply your policy and optionally export SARIF."
+author: "MCPShield.dev"
 branding:
   icon: "shield"
-  color: "blue"
-
+  color: "orange"
 inputs:
   target-url:
-    description: "Public HTTPS URL of the MCP or A2A server to scan"
-    required: true
-  mode:
-    description: "Scan mode: mcp-sanitize, audit, oracle, tdqs, or full-cert"
+    description: "Public HTTPS URL without credentials or query parameters"
     required: false
-    default: "mcp-sanitize"
-  min-score:
-    description: "Minimum passing security/quality score (0-100)"
+    default: ""
+  url:
+    description: "Alias for target-url. Supply exactly one address."
     required: false
-    default: "80"
-  sarif-file:
-    description: "Optional output path for SARIF 2.1.0 report (upload via github/codeql-action/upload-sarif)"
+    default: ""
+  api-key:
+    description: "Free or paid MCPShield API key. See https://mcpshield.dev/pricing"
     required: false
     default: ""
   x402-payment:
-    description: "Optional Base64 x402 v2 X-PAYMENT header for full deep scan unlock"
+    description: "Optional x402 proof used only when no API key was provided"
     required: false
     default: ""
-
+  mode:
+    description: "mcp-sanitize, audit, oracle, tdqs or full-cert"
+    required: false
+    default: "mcp-sanitize"
+  min-score:
+    description: "0-100. Defaults to 80 in scored modes. Omit for Oracle."
+    required: false
+    default: ""
+  sarif-file:
+    description: "New *.sarif filename in the job workspace"
+    required: false
+    default: ""
+  comment:
+    description: "Post a short result for a pull request from this same repository"
+    required: false
+    default: "false"
+  github-token:
+    description: "Only needed for comments. Requires pull-requests: write"
+    required: false
+    default: ""
 outputs:
   coverage:
-    description: "Whether sufficient observations were returned"
+    description: "Coverage of the check"
     value: ${{ steps.gate.outputs.coverage }}
   measurement-id:
-    description: "Client-side identifier shared with the SARIF record"
+    description: "Observation ID shared with SARIF"
     value: ${{ steps.gate.outputs.measurement-id }}
   score:
-    description: "Observed score (0-100), or N/A if incomplete"
+    description: "Measured score or N/A"
     value: ${{ steps.gate.outputs.score }}
   grade:
-    description: "Observed grade, or N/A if unavailable"
+    description: "Measured grade or N/A"
     value: ${{ steps.gate.outputs.grade }}
   verdict:
-    description: "Mode-specific verdict. Use the job exit code to enforce the gate."
+    description: "Decision from the selected check"
     value: ${{ steps.gate.outputs.verdict }}
   findings-count:
-    description: "Number of detected findings or TDQS defects"
+    description: "Reported signal count"
     value: ${{ steps.gate.outputs.findings-count }}
-
+  passed:
+    description: "Whether this check passed the requested policy"
+    value: ${{ steps.gate.outputs.passed }}
 runs:
   using: "composite"
   steps:
-    - name: Run MCPShield CI Security Gate
+    - name: Validate bundled client
+      shell: bash
+      run: |
+        cd "$GITHUB_ACTION_PATH"
+        echo 'd8c52a9a1108471d5156e84de81562c92e0be80eb09d75886c5ecb7b18a8dbd0  cli.py' | sha256sum --check
+    - name: Run policy once
       id: gate
       shell: bash
       env:
+        PRIMARY_URL: ${{ inputs.target-url }}
+        LEGACY_URL: ${{ inputs.url }}
+        MCPSHIELD_API_KEY: ${{ inputs.api-key }}
         MCPSHIELD_X402_PAYMENT: ${{ inputs.x402-payment }}
-        TARGET_URL: ${{ inputs.target-url }}
         CHECK_MODE: ${{ inputs.mode }}
         MIN_SCORE: ${{ inputs.min-score }}
         SARIF_OUT: ${{ inputs.sarif-file }}
       run: |
-        ARGS=(--ci-gate "$TARGET_URL" --mode "$CHECK_MODE" --min-score "$MIN_SCORE")
-        if [ -n "$SARIF_OUT" ]; then
-          ARGS+=(--sarif-out "$SARIF_OUT")
+        if [ -n "$PRIMARY_URL" ] && [ -n "$LEGACY_URL" ]; then
+          echo 'Choose target-url or url, not both.' >&2
+          exit 2
         fi
-        python3 "$GITHUB_ACTION_PATH/mcpshield_mcp.py" "${ARGS[@]}"
+        export TARGET_MCP_URL="${PRIMARY_URL:-$LEGACY_URL}"
+        python3 -I "$GITHUB_ACTION_PATH/cli.py" ci
+    - name: Comment on same-repository pull request
+      if: ${{ !cancelled() && inputs.comment == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.gate.outputs.measurement-id != '' }}
+      shell: bash
+      env:
+        MCPSHIELD_COMMENT_TOKEN: ${{ inputs.github-token }}
+        OBS_VERDICT: ${{ steps.gate.outputs.verdict }}
+        OBS_COVERAGE: ${{ steps.gate.outputs.coverage }}
+        OBS_FINDINGS_COUNT: ${{ steps.gate.outputs.findings-count }}
+        OBS_MEASUREMENT_ID: ${{ steps.gate.outputs.measurement-id }}
+        OBS_PASSED: ${{ steps.gate.outputs.passed }}
+      run: python3 -I "$GITHUB_ACTION_PATH/cli.py" ci-comment

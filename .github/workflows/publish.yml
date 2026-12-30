@@ -5,7 +5,7 @@ name: Check packages and publish releases
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/publish.yml]
+    paths: [.github/workflows/publish.yml, .github/verify_release.py, .github/release-sha256.json, "node/**", "python/**"]
   workflow_dispatch:
   release:
     types: [published]
@@ -109,10 +109,13 @@ jobs:
           python -m build --outdir "$PWD/dist/pypi" python
           mkdir -p dist/npm
           npm pack ./node --ignore-scripts --pack-destination dist/npm
-      - name: Save the distributions for this release
+      - name: Compare reproducible archives against reviewed checksums
+        run: python3 -I .github/verify_release.py
+      - name: Save checked distributions
         id: bundle
         if: >-
-          github.event_name == 'release' && !github.event.release.prerelease &&
+          github.repository == 'tomasztarlowski/mcpshield' &&
+          (github.event_name != 'release' || !github.event.release.prerelease) &&
           (steps.plan.outputs.npm == 'missing' || steps.plan.outputs.pypi == 'missing')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

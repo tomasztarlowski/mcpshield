@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcpshield-dev"
-version = "1.4.20"
+version = "1.4.21"
 description = "Python CLI for checking public MCP and A2A metadata with CI policy decisions and SARIF output."
 readme = "README.md"
 authors = [{name = "MCPShield", email = "support@mcpshield.dev"}]
@@ -18,6 +18,9 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: Security",
 ]
+
+[project.optional-dependencies]
+signing = ["cryptography>=43"]
 
 [project.urls]
 Homepage = "https://mcpshield.dev"

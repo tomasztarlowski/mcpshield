@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.4.21
+
+* Oracle reports a policy decision and evidence without a numeric trust score. Review the [migration guide](docs/METHOD.md) before updating your checks.
+* The Python and Node clients and the Action check the measured endpoint. Complete results for another target cannot approve a job. Use API keys only with the official service.
+* The Action accepts an API key, supports the previous URL input, emits one observation for JSON and SARIF and offers opt-in, same-repository PR comments.
+* Inspect saved tool definitions and sign local reports with the Python CLI. [MCPShield Guard](agentshield-guard-1.4.21.py) remains a separate distribution.
+* Compare the published development set and later review cases in [the benchmark](eval/README.md). Hosted checks include an optional deeper mode and separate monitoring evidence.
+* The six-tool bridge includes output schemas and negotiates three protocol revisions.
+
 ## v1.4.20
 
 * Read tool and card results separately in the [change history](https://mcpshield.dev/threats). Compare the first reference and the preceding sample. A visit to an address can leave an older finding open when the relevant evidence is missing.

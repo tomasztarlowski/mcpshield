@@ -2,26 +2,28 @@ name: MCPShield Security Gate
 on:
   pull_request:
   workflow_dispatch:
-
 jobs:
   mcpshield-audit:
     runs-on: ubuntu-latest
     permissions:
       security-events: write
     steps:
-      - name: Scan MCP server & generate SARIF 2.1.0
+      - name: Download MCPShield zero-dependency CLI
+        run: |
+          curl -fsS https://mcpshield.dev/downloads/cli-1.4.21.py -o mcpshield.py
+          echo 'd8c52a9a1108471d5156e84de81562c92e0be80eb09d75886c5ecb7b18a8dbd0  mcpshield.py' | sha256sum --check
+      - name: Scan MCP / A2A server and export SARIF 2.1.0
         env:
           MCPSHIELD_API_KEY: ${{ secrets.MCPSHIELD_API_KEY }}
+          MCPSHIELD_X402_PAYMENT: ${{ secrets.MCPSHIELD_X402_PAYMENT }}
+          CHECK_MODE: mcp-sanitize
+          MIN_SCORE: '80'
+          SARIF_OUT: mcpshield.sarif
           TARGET_MCP_URL: ${{ vars.TARGET_MCP_URL }}
         run: |
           test -n "$TARGET_MCP_URL" || { echo "Set TARGET_MCP_URL first"; exit 2; }
-          python3 -m pip install --no-cache-dir --only-binary=:all: --no-deps mcpshield-dev==1.4.20
-          mcpshield scan "$TARGET_MCP_URL" \
-            --mode mcp-sanitize \
-            --min-score 80 \
-            --sarif mcpshield.sarif
-
-      - name: Upload SARIF to GitHub Security tab
+          python3 -I mcpshield.py ci
+      - name: Upload SARIF report to GitHub Security tab
         uses: github/codeql-action/upload-sarif@v4
         if: always() && hashFiles('mcpshield.sarif') != ''
         with:

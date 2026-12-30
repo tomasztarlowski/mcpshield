@@ -20,382 +20,429 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 DEFAULT_ENDPOINT = os.getenv("MCPSHIELD_ENDPOINT", "https://mcpshield.dev/mcp")
-SERVER_VERSION = "1.4.20"
-PROTOCOL_VERSION = "2025-03-26"
+SERVER_VERSION = "1.4.21"
+PROTOCOL_VERSION = "2025-11-25"
+SUPPORTED_PROTOCOLS = ("2025-03-26", "2025-06-18", PROTOCOL_VERSION)
 
-TOOLS_SPEC: list[dict[str, Any]] = [
-    {
-        "name": "scan_mcp_tool_poisoning",
-        "title": "Scan Remote MCP Server for Tool-Poisoning",
-        "description": (
-            "Inspect a remote MCP server's tools/list definitions for tool-poisoning, hidden "
-            "prompt-injection directives, credential exfiltration, Unicode steganography, and "
-            "unsafe execution schemas. Use when auditing an external MCP server before connecting "
-            "to it. Do NOT use for general A2A Agent Card/TLS/JWS audits (call audit_agent_conformance "
-            "instead) or for fetching regular web pages (call sanitize_web_markdown instead). "
-            "Returns a free detector preview by default, or runs a full live scan when a valid "
-            "x402_payment ($0.008 USDC) is supplied."
-        ),
-        "annotations": {
-            "title": "Scan Remote MCP Server for Tool-Poisoning",
-            "readOnlyHint": True,
-            "destructiveHint": False,
-            "idempotentHint": True,
-            "openWorldHint": True,
-        },
-        "inputSchema": {
-            "type": "object",
-            "additionalProperties": False,
-            "properties": {
-                "url": {
-                    "type": "string",
-                    "format": "uri",
-                    "minLength": 8,
-                    "maxLength": 1024,
-                    "description": "Public HTTP/HTTPS endpoint of the remote MCP server (e.g. https://example.com/mcp).",
-                },
-                "x402_payment": {
-                    "type": "string",
-                    "maxLength": 8192,
-                    "description": "Optional Base64 x402 v2 X-PAYMENT / PAYMENT-SIGNATURE proof ($0.008 USDC) to execute the live remote scan.",
-                },
-            },
-            "required": ["url"],
-        },
-        "outputSchema": {
-            "type": "object",
-            "properties": {
-                "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
-                "target_url": {"type": "string"},
-                "detectors": {"type": "array", "items": {"type": "string"}},
-                "tools_scanned": {"type": "integer"},
-                "trust_score": {"type": ["integer", "null"]},
-                "grade": {"type": "string"},
-                "verdict": {"type": "string"},
-                "findings_count": {"type": "integer"},
-                "live_teaser": {"type": "object"},
-                "report": {"type": "object"},
-                "receipt": {"type": "object"},
-                "upgrade_via_x402": {"type": "object"},
-                "error": {"type": "string"},
-            },
-            "required": ["mode"],
-        },
-    },
-    {
-        "name": "sanitize_web_markdown",
-        "title": "Fetch & Sanitize Web Page to Safe Markdown",
-        "description": (
-            "Fetch a public HTTP/HTTPS web page through an SSRF-isolated firewall, convert HTML "
-            "to clean Markdown, neutralize embedded prompt-injection directives, and redact PII "
-            "(emails, phones, JWTs, API keys). Use when an agent needs to read untrusted web "
-            "content safely. Do NOT use to scan MCP tool schemas (call scan_mcp_tool_poisoning "
-            "instead) or audit A2A Agent Cards (call audit_agent_conformance instead). Returns a "
-            "free 360-character sanitized preview by default, or full Markdown with x402_payment ($0.002 USDC)."
-        ),
-        "annotations": {
-            "title": "Fetch & Sanitize Web Page to Safe Markdown",
-            "readOnlyHint": True,
-            "destructiveHint": False,
-            "idempotentHint": True,
-            "openWorldHint": True,
-        },
-        "inputSchema": {
-            "type": "object",
-            "additionalProperties": False,
-            "properties": {
-                "url": {
-                    "type": "string",
-                    "format": "uri",
-                    "minLength": 8,
-                    "maxLength": 1024,
-                    "description": "Public HTTP/HTTPS web page URL to fetch and sanitize.",
-                },
-                "redact_pii": {
-                    "type": "boolean",
-                    "default": True,
-                    "description": "Whether to redact emails, phone numbers, JWTs, and API keys from the output.",
-                },
-                "max_chars": {
-                    "type": "integer",
-                    "minimum": 256,
-                    "maximum": 100000,
-                    "default": 24000,
-                    "description": "Maximum character length of the returned sanitized Markdown (256-100000).",
-                },
-                "x402_payment": {
-                    "type": "string",
-                    "maxLength": 8192,
-                    "description": "Optional Base64 x402 v2 X-PAYMENT / PAYMENT-SIGNATURE proof ($0.002 USDC) for full Markdown output.",
-                },
-            },
-            "required": ["url"],
-        },
-        "outputSchema": {
-            "type": "object",
-            "properties": {
-                "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
-                "target_url": {"type": "string"},
-                "title": {"type": "string"},
-                "preview_excerpt": {"type": "string"},
-                "markdown": {"type": "string"},
-                "word_count": {"type": "integer"},
-                "injections_stripped_count": {"type": "integer"},
-                "pii_redacted_count": {"type": "integer"},
-                "safety_verdict": {"type": "string"},
-                "upgrade_via_x402": {"type": "object"},
-                "error": {"type": "string"},
-            },
-            "required": ["mode"],
-        },
-    },
-    {
-        "name": "audit_agent_conformance",
-        "title": "Audit A2A/MCP Agent 7-Dimension Conformance",
-        "description": (
-            "Run a 7-dimension security and protocol conformance audit (TLS, A2A v1.0 Agent Card "
-            "schema, RFC 8785 Ed25519 JWS signatures, SSRF hygiene, JSON-RPC resilience, prompt "
-            "injection, and x402 payment safety) against a public agent URL. Use when evaluating "
-            "overall trustworthiness of an A2A or hybrid agent endpoint. Do NOT use solely for "
-            "MCP tools/list poisoning checks (call scan_mcp_tool_poisoning instead) or x402 "
-            "invoice/wallet verification (call verify_x402_payment instead). Returns a free audit "
-            "checklist preview by default, or executes the full 7D audit with x402_payment ($0.01 USDC)."
-        ),
-        "annotations": {
-            "title": "Audit A2A/MCP Agent 7-Dimension Conformance",
-            "readOnlyHint": True,
-            "destructiveHint": False,
-            "idempotentHint": True,
-            "openWorldHint": True,
-        },
-        "inputSchema": {
-            "type": "object",
-            "additionalProperties": False,
-            "properties": {
-                "url": {
-                    "type": "string",
-                    "format": "uri",
-                    "minLength": 8,
-                    "maxLength": 1024,
-                    "description": "Public HTTP/HTTPS base URL of the target A2A/MCP agent to audit.",
-                },
-                "x402_payment": {
-                    "type": "string",
-                    "maxLength": 8192,
-                    "description": "Optional Base64 x402 v2 X-PAYMENT / PAYMENT-SIGNATURE proof ($0.01 USDC) to run the full 7D audit.",
-                },
-            },
-            "required": ["url"],
-        },
-        "outputSchema": {
-            "type": "object",
-            "properties": {
-                "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
-                "target_url": {"type": "string"},
-                "checks": {"type": "array", "items": {"type": "string"}},
-                "score": {"type": ["integer", "null"]},
-                "grade": {"type": "string"},
-                "verdict": {"type": "string"},
-                "findings_count": {"type": "integer"},
-                "badge_svg_url": {"type": "string"},
-                "seal_svg_url": {"type": "string"},
-                "live_teaser": {"type": "object"},
-                "report": {"type": "object"},
-                "receipt": {"type": "object"},
-                "upgrade_via_x402": {"type": "object"},
-                "error": {"type": "string"},
-            },
-            "required": ["mode"],
-        },
-    },
-    {
-        "name": "verify_x402_payment",
-        "title": "Verify Pre-Payment x402 Invoice & Wallet Risk",
-        "description": (
-            "Evaluate an HTTP 402 / x402 payment invoice, recipient wallet address (EVM, Solana, "
-            "or TRON), token contract, price ceiling, and counterparty reputation before sending "
-            "on-chain funds, returning an ALLOW, REVIEW, or BLOCK verdict. Use before an agent "
-            "executes an x402 micropayment. Do NOT use for general A2A conformance audits (call "
-            "audit_agent_conformance instead) or agent discovery (call route_a2a_agents instead). "
-            "Supply at least one of url, pay_to, or payment_required_header. Returns a free "
-            "verdict preview by default, or full reasons and counterparty telemetry with x402_payment ($0.003 USDC)."
-        ),
-        "annotations": {
-            "title": "Verify Pre-Payment x402 Invoice & Wallet Risk",
-            "readOnlyHint": True,
-            "destructiveHint": False,
-            "idempotentHint": True,
-            "openWorldHint": True,
-        },
-        "inputSchema": {
-            "type": "object",
-            "additionalProperties": False,
-            "properties": {
-                "url": {
-                    "type": "string",
-                    "format": "uri",
-                    "maxLength": 1024,
-                    "description": "Optional public x402 endpoint URL to probe for HTTP 402 challenges.",
-                },
-                "pay_to": {
-                    "type": "string",
-                    "maxLength": 128,
-                    "description": "Optional recipient EVM (0x...), Solana (Base58), or TRON (T...) wallet address.",
-                },
-                "network": {
-                    "type": "string",
-                    "maxLength": 64,
-                    "description": "Optional CAIP-2 network ID or chain label (e.g. 'eip155:8453', 'Base', 'Solana', 'TRON').",
-                },
-                "amount_usdc": {
-                    "type": "number",
-                    "minimum": 0,
-                    "maximum": 1000000,
-                    "description": "Optional invoice amount in USDC/USDT.",
-                },
-                "max_price_usd": {
-                    "type": "number",
-                    "minimum": 0,
-                    "maximum": 1000000,
-                    "description": "Optional buyer maximum acceptable price ceiling in USD.",
-                },
-                "payment_required_header": {
-                    "type": "string",
-                    "maxLength": 8192,
-                    "description": "Optional Base64-encoded Payment-Required HTTP 402 header to inspect.",
-                },
-                "x402_payment": {
-                    "type": "string",
-                    "maxLength": 8192,
-                    "description": "Optional Base64 x402 v2 X-PAYMENT / PAYMENT-SIGNATURE proof ($0.003 USDC) for full detailed verdict.",
-                },
-            },
-        },
-        "outputSchema": {
-            "type": "object",
-            "properties": {
-                "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
-                "verdict": {"type": "string", "enum": ["ALLOW", "REVIEW", "BLOCK"]},
-                "risk_score": {"type": "integer"},
-                "reasons_count": {"type": "integer"},
-                "reasons": {"type": "array", "items": {"type": "object"}},
-                "upgrade_via_x402": {"type": "object"},
-                "error": {"type": "string"},
-            },
-            "required": ["mode"],
-        },
-    },
-    {
-        "name": "route_a2a_agents",
-        "title": "Route & Rank Indexed A2A/MCP Agents",
-        "description": (
-            "Search and rank live, online A2A, MCP, and x402 agents that match a specific task "
-            "or capability query, scored by skill relevance, latency, reputation, and price ceiling. "
-            "Use when choosing the best external agent for a concrete task. Do NOT use for global "
-            "index counts or browsing the full live directory (call get_agent_index_stats instead). "
-            "Returns a free top-1 recommendation teaser by default, or full ranked top-5 results "
-            "when x402_payment ($0.005 USDC) is supplied."
-        ),
-        "annotations": {
-            "title": "Route & Rank Indexed A2A/MCP Agents",
-            "readOnlyHint": True,
-            "destructiveHint": False,
-            "idempotentHint": True,
-            "openWorldHint": True,
-        },
-        "inputSchema": {
-            "type": "object",
-            "additionalProperties": False,
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 256,
-                    "description": "Task, domain, or capability query (e.g. 'security audit', 'web scraping', 'DeFi oracle').",
-                },
-                "max_price_usd": {
-                    "type": "number",
-                    "minimum": 0,
-                    "maximum": 1000,
-                    "description": "Optional maximum acceptable price per call in USD.",
-                },
-                "x402_payment": {
-                    "type": "string",
-                    "maxLength": 8192,
-                    "description": "Optional Base64 x402 v2 X-PAYMENT / PAYMENT-SIGNATURE proof ($0.005 USDC) to unlock full top-5 ranking.",
-                },
-            },
-            "required": ["query"],
-        },
-        "outputSchema": {
-            "type": "object",
-            "properties": {
-                "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
-                "query": {"type": "string"},
-                "evaluated_agents": {"type": "integer"},
-                "top_teaser": {"type": "array", "items": {"type": "object"}},
-                "recommendations": {"type": "array", "items": {"type": "object"}},
-                "upgrade_via_x402": {"type": "object"},
-                "error": {"type": "string"},
-            },
-            "required": ["mode"],
-        },
-    },
-    {
-        "name": "get_agent_index_stats",
-        "title": "Get Live Agent Index Statistics & Feed",
-        "description": (
-            "Return A2A/MCP/x402 directory counts, 3 sample endpoints, "
-            "and multi-chain x402 pricing (Base, Arbitrum, Polygon, Solana USDC, TRON USDT) for "
-            "exporting the complete live directory. Use when checking network coverage or fetching "
-            "the full agent index snapshot. Do NOT use to search or rank agents for a specific task "
-            "(call route_a2a_agents instead). Returns a free 3-agent summary by default, or the full "
-            "online agent directory when x402_payment ($0.01 USDC) is supplied."
-        ),
-        "annotations": {
-            "title": "Get Live Agent Index Statistics & Feed",
-            "readOnlyHint": True,
-            "destructiveHint": False,
-            "idempotentHint": True,
-            "openWorldHint": True,
-        },
-        "inputSchema": {
-            "type": "object",
-            "additionalProperties": False,
-            "properties": {
-                "x402_payment": {
-                    "type": "string",
-                    "maxLength": 8192,
-                    "description": "Optional Base64 x402 v2 X-PAYMENT / PAYMENT-SIGNATURE proof ($0.01 USDC) to unlock the full live directory.",
-                },
-            },
-        },
-        "outputSchema": {
-            "type": "object",
-            "properties": {
-                "mode": {"type": "string", "enum": ["free_preview", "paid_x402_mcp", "payment_required", "error"]},
-                "total_live_agents": {"type": "integer"},
-                "sample_agents": {"type": "array", "items": {"type": "object"}},
-                "agents": {"type": "array", "items": {"type": "object"}},
-                "upgrade_via_x402": {"type": "object"},
-                "error": {"type": "string"},
-            },
-            "required": ["mode"],
-        },
-    },
-]
-
-for spec in TOOLS_SPEC:
-    fields = spec["outputSchema"]["properties"]
-    fields.update({
-        "execution_status": {"type": "string", "enum": [
-            "completed", "preview", "incomplete", "payment_required", "offer_only", "error"]},
-        "settlement_status": {"type": "string", "enum": ["quota", "none", "verified", "simulation"]},
-    })
-    if spec["name"] == "get_agent_index_stats":
-        fields["agents_location"] = {
-            "type": "string", "description": "Full catalog rows are in the JSON string at content[0].text."
-        }
+TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
+  'title': 'Scan Remote MCP Server for Tool-Poisoning',
+  'description': "Inspect a remote MCP server's tools/list definitions for tool-poisoning, hidden "
+                 'prompt-injection directives, credential exfiltration, Unicode steganography, and '
+                 'unsafe execution schemas. Use when auditing an external MCP server before '
+                 'connecting to it. Do NOT use for general A2A Agent Card/TLS/JWS audits (call '
+                 'audit_agent_conformance instead) or for fetching regular web pages (call '
+                 'sanitize_web_markdown instead). Returns a free detector preview. For a live scan '
+                 'use X-API-Key from https://mcpshield.dev/pricing or x402_payment ($0.008 USDC). '
+                 'The optional deep pass requires a Pro or Enterprise key.',
+  'annotations': {'title': 'Scan Remote MCP Server for Tool-Poisoning',
+                  'readOnlyHint': True,
+                  'destructiveHint': False,
+                  'idempotentHint': True,
+                  'openWorldHint': True},
+  'inputSchema': {'type': 'object',
+                  'additionalProperties': False,
+                  'properties': {'url': {'type': 'string',
+                                         'format': 'uri',
+                                         'minLength': 8,
+                                         'maxLength': 1024,
+                                         'description': 'Public HTTP/HTTPS endpoint of the remote '
+                                                        'MCP server (e.g. '
+                                                        'https://example.com/mcp).'},
+                                 'deep': {'type': 'boolean',
+                                          'default': False,
+                                          'description': 'Opt in to additional multilingual '
+                                                         'metadata checks. Requires a Pro or '
+                                                         'Enterprise API key in the HTTP header.'},
+                                 'x402_payment': {'type': 'string',
+                                                  'maxLength': 8192,
+                                                  'description': 'Optional Base64 x402 v2 '
+                                                                 'X-PAYMENT / PAYMENT-SIGNATURE '
+                                                                 'proof ($0.008 USDC) to execute '
+                                                                 'the live remote scan.'}},
+                  'required': ['url']},
+  'outputSchema': {'type': 'object',
+                   'properties': {'mode': {'type': 'string',
+                                           'enum': ['free_preview',
+                                                    'paid_x402_mcp',
+                                                    'payment_required',
+                                                    'error']},
+                                  'target_url': {'type': 'string'},
+                                  'detectors': {'type': 'array', 'items': {'type': 'string'}},
+                                  'tools_scanned': {'type': 'integer'},
+                                  'trust_score': {'type': ['integer', 'null']},
+                                  'grade': {'type': 'string'},
+                                  'verdict': {'type': 'string'},
+                                  'findings_count': {'type': 'integer'},
+                                  'live_teaser': {'type': 'object'},
+                                  'report': {'type': 'object'},
+                                  'receipt': {'type': 'object'},
+                                  'upgrade_via_x402': {'type': 'object'},
+                                  'error': {'type': 'string'},
+                                  'execution_status': {'type': 'string',
+                                                       'enum': ['completed',
+                                                                'preview',
+                                                                'incomplete',
+                                                                'payment_required',
+                                                                'offer_only',
+                                                                'error']},
+                                  'settlement_status': {'type': 'string',
+                                                        'enum': ['quota',
+                                                                 'none',
+                                                                 'verified',
+                                                                 'simulation']},
+                                  'api_key_access': {'type': 'object',
+                                                     'required': ['url', 'header', 'instructions'],
+                                                     'properties': {'url': {'type': 'string'},
+                                                                    'header': {'const': 'X-API-Key'},
+                                                                    'instructions': {'type': 'string'}}}},
+                   'required': ['mode']}},
+ {'name': 'sanitize_web_markdown',
+  'title': 'Fetch & Sanitize Web Page to Safe Markdown',
+  'description': 'Fetch a public HTTP/HTTPS web page through an SSRF-isolated firewall, convert '
+                 'HTML to clean Markdown, neutralize embedded prompt-injection directives, and '
+                 'redact PII (emails, phones, JWTs, API keys). Use when an agent needs to read '
+                 'untrusted web content safely. Do NOT use to scan MCP tool schemas (call '
+                 'scan_mcp_tool_poisoning instead) or audit A2A Agent Cards (call '
+                 'audit_agent_conformance instead). Returns a free 360-character sanitized preview '
+                 'by default, or full Markdown with x402_payment ($0.002 USDC).',
+  'annotations': {'title': 'Fetch & Sanitize Web Page to Safe Markdown',
+                  'readOnlyHint': True,
+                  'destructiveHint': False,
+                  'idempotentHint': True,
+                  'openWorldHint': True},
+  'inputSchema': {'type': 'object',
+                  'additionalProperties': False,
+                  'properties': {'url': {'type': 'string',
+                                         'format': 'uri',
+                                         'minLength': 8,
+                                         'maxLength': 1024,
+                                         'description': 'Public HTTP/HTTPS web page URL to fetch '
+                                                        'and sanitize.'},
+                                 'redact_pii': {'type': 'boolean',
+                                                'default': True,
+                                                'description': 'Whether to redact emails, phone '
+                                                               'numbers, JWTs, and API keys from '
+                                                               'the output.'},
+                                 'max_chars': {'type': 'integer',
+                                               'minimum': 256,
+                                               'maximum': 100000,
+                                               'default': 24000,
+                                               'description': 'Maximum character length of the '
+                                                              'returned sanitized Markdown '
+                                                              '(256-100000).'},
+                                 'x402_payment': {'type': 'string',
+                                                  'maxLength': 8192,
+                                                  'description': 'Optional Base64 x402 v2 '
+                                                                 'X-PAYMENT / PAYMENT-SIGNATURE '
+                                                                 'proof ($0.002 USDC) for full '
+                                                                 'Markdown output.'}},
+                  'required': ['url']},
+  'outputSchema': {'type': 'object',
+                   'properties': {'mode': {'type': 'string',
+                                           'enum': ['free_preview',
+                                                    'paid_x402_mcp',
+                                                    'payment_required',
+                                                    'error']},
+                                  'target_url': {'type': 'string'},
+                                  'title': {'type': 'string'},
+                                  'preview_excerpt': {'type': 'string'},
+                                  'markdown': {'type': 'string'},
+                                  'word_count': {'type': 'integer'},
+                                  'injections_stripped_count': {'type': 'integer'},
+                                  'pii_redacted_count': {'type': 'integer'},
+                                  'safety_verdict': {'type': 'string'},
+                                  'upgrade_via_x402': {'type': 'object'},
+                                  'error': {'type': 'string'},
+                                  'execution_status': {'type': 'string',
+                                                       'enum': ['completed',
+                                                                'preview',
+                                                                'incomplete',
+                                                                'payment_required',
+                                                                'offer_only',
+                                                                'error']},
+                                  'settlement_status': {'type': 'string',
+                                                        'enum': ['quota',
+                                                                 'none',
+                                                                 'verified',
+                                                                 'simulation']},
+                                  'api_key_access': {'type': 'object',
+                                                     'required': ['url', 'header', 'instructions'],
+                                                     'properties': {'url': {'type': 'string'},
+                                                                    'header': {'const': 'X-API-Key'},
+                                                                    'instructions': {'type': 'string'}}}},
+                   'required': ['mode']}},
+ {'name': 'audit_agent_conformance',
+  'title': 'Audit A2A/MCP Agent 7-Dimension Conformance',
+  'description': 'Run a 7-dimension security and protocol conformance audit (TLS, A2A v1.0 Agent '
+                 'Card schema, RFC 8785 Ed25519 JWS signatures, SSRF hygiene, JSON-RPC resilience, '
+                 'prompt injection, and x402 payment safety) against a public agent URL. Use when '
+                 'evaluating overall trustworthiness of an A2A or hybrid agent endpoint. Do NOT '
+                 'use solely for MCP tools/list poisoning checks (call scan_mcp_tool_poisoning '
+                 'instead) or x402 invoice/wallet verification (call verify_x402_payment instead). '
+                 'Returns a free audit checklist preview by default, or executes the full 7D audit '
+                 'with x402_payment ($0.01 USDC).',
+  'annotations': {'title': 'Audit A2A/MCP Agent 7-Dimension Conformance',
+                  'readOnlyHint': True,
+                  'destructiveHint': False,
+                  'idempotentHint': True,
+                  'openWorldHint': True},
+  'inputSchema': {'type': 'object',
+                  'additionalProperties': False,
+                  'properties': {'url': {'type': 'string',
+                                         'format': 'uri',
+                                         'minLength': 8,
+                                         'maxLength': 1024,
+                                         'description': 'Public HTTP/HTTPS base URL of the target '
+                                                        'A2A/MCP agent to audit.'},
+                                 'x402_payment': {'type': 'string',
+                                                  'maxLength': 8192,
+                                                  'description': 'Optional Base64 x402 v2 '
+                                                                 'X-PAYMENT / PAYMENT-SIGNATURE '
+                                                                 'proof ($0.01 USDC) to run the '
+                                                                 'full 7D audit.'}},
+                  'required': ['url']},
+  'outputSchema': {'type': 'object',
+                   'properties': {'mode': {'type': 'string',
+                                           'enum': ['free_preview',
+                                                    'paid_x402_mcp',
+                                                    'payment_required',
+                                                    'error']},
+                                  'target_url': {'type': 'string'},
+                                  'checks': {'type': 'array', 'items': {'type': 'string'}},
+                                  'score': {'type': ['integer', 'null']},
+                                  'grade': {'type': 'string'},
+                                  'verdict': {'type': 'string'},
+                                  'findings_count': {'type': 'integer'},
+                                  'badge_svg_url': {'type': 'string'},
+                                  'seal_svg_url': {'type': 'string'},
+                                  'live_teaser': {'type': 'object'},
+                                  'report': {'type': 'object'},
+                                  'receipt': {'type': 'object'},
+                                  'upgrade_via_x402': {'type': 'object'},
+                                  'error': {'type': 'string'},
+                                  'execution_status': {'type': 'string',
+                                                       'enum': ['completed',
+                                                                'preview',
+                                                                'incomplete',
+                                                                'payment_required',
+                                                                'offer_only',
+                                                                'error']},
+                                  'settlement_status': {'type': 'string',
+                                                        'enum': ['quota',
+                                                                 'none',
+                                                                 'verified',
+                                                                 'simulation']},
+                                  'api_key_access': {'type': 'object',
+                                                     'required': ['url', 'header', 'instructions'],
+                                                     'properties': {'url': {'type': 'string'},
+                                                                    'header': {'const': 'X-API-Key'},
+                                                                    'instructions': {'type': 'string'}}}},
+                   'required': ['mode']}},
+ {'name': 'verify_x402_payment',
+  'title': 'Verify Pre-Payment x402 Invoice & Wallet Risk',
+  'description': 'Evaluate an HTTP 402 / x402 payment invoice, recipient wallet address (EVM, '
+                 'Solana, or TRON), token contract, price ceiling, and counterparty reputation '
+                 'before sending on-chain funds, returning an ALLOW, REVIEW, or BLOCK verdict. Use '
+                 'before an agent executes an x402 micropayment. Do NOT use for general A2A '
+                 'conformance audits (call audit_agent_conformance instead) or agent discovery '
+                 '(call route_a2a_agents instead). Supply at least one of url, pay_to, or '
+                 'payment_required_header. Returns a free verdict preview by default, or full '
+                 'reasons and counterparty telemetry with x402_payment ($0.003 USDC).',
+  'annotations': {'title': 'Verify Pre-Payment x402 Invoice & Wallet Risk',
+                  'readOnlyHint': True,
+                  'destructiveHint': False,
+                  'idempotentHint': True,
+                  'openWorldHint': True},
+  'inputSchema': {'type': 'object',
+                  'additionalProperties': False,
+                  'properties': {'url': {'type': 'string',
+                                         'format': 'uri',
+                                         'maxLength': 1024,
+                                         'description': 'Optional public x402 endpoint URL to '
+                                                        'probe for HTTP 402 challenges.'},
+                                 'pay_to': {'type': 'string',
+                                            'maxLength': 128,
+                                            'description': 'Optional recipient EVM (0x...), Solana '
+                                                           '(Base58), or TRON (T...) wallet '
+                                                           'address.'},
+                                 'network': {'type': 'string',
+                                             'maxLength': 64,
+                                             'description': 'Optional CAIP-2 network ID or chain '
+                                                            "label (e.g. 'eip155:8453', 'Base', "
+                                                            "'Solana', 'TRON')."},
+                                 'amount_usdc': {'type': 'number',
+                                                 'minimum': 0,
+                                                 'maximum': 1000000,
+                                                 'description': 'Optional invoice amount in '
+                                                                'USDC/USDT.'},
+                                 'max_price_usd': {'type': 'number',
+                                                   'minimum': 0,
+                                                   'maximum': 1000000,
+                                                   'description': 'Optional buyer maximum '
+                                                                  'acceptable price ceiling in '
+                                                                  'USD.'},
+                                 'payment_required_header': {'type': 'string',
+                                                             'maxLength': 8192,
+                                                             'description': 'Optional '
+                                                                            'Base64-encoded '
+                                                                            'Payment-Required HTTP '
+                                                                            '402 header to '
+                                                                            'inspect.'},
+                                 'x402_payment': {'type': 'string',
+                                                  'maxLength': 8192,
+                                                  'description': 'Optional Base64 x402 v2 '
+                                                                 'X-PAYMENT / PAYMENT-SIGNATURE '
+                                                                 'proof ($0.003 USDC) for full '
+                                                                 'detailed verdict.'}}},
+  'outputSchema': {'type': 'object',
+                   'properties': {'mode': {'type': 'string',
+                                           'enum': ['free_preview',
+                                                    'paid_x402_mcp',
+                                                    'payment_required',
+                                                    'error']},
+                                  'verdict': {'type': 'string',
+                                              'enum': ['ALLOW', 'REVIEW', 'BLOCK']},
+                                  'risk_score': {'type': 'integer'},
+                                  'reasons_count': {'type': 'integer'},
+                                  'reasons': {'type': 'array', 'items': {'type': 'object'}},
+                                  'upgrade_via_x402': {'type': 'object'},
+                                  'error': {'type': 'string'},
+                                  'execution_status': {'type': 'string',
+                                                       'enum': ['completed',
+                                                                'preview',
+                                                                'incomplete',
+                                                                'payment_required',
+                                                                'offer_only',
+                                                                'error']},
+                                  'settlement_status': {'type': 'string',
+                                                        'enum': ['quota',
+                                                                 'none',
+                                                                 'verified',
+                                                                 'simulation']},
+                                  'api_key_access': {'type': 'object',
+                                                     'required': ['url', 'header', 'instructions'],
+                                                     'properties': {'url': {'type': 'string'},
+                                                                    'header': {'const': 'X-API-Key'},
+                                                                    'instructions': {'type': 'string'}}}},
+                   'required': ['mode']}},
+ {'name': 'route_a2a_agents',
+  'title': 'Route & Rank Indexed A2A/MCP Agents',
+  'description': 'Search and rank live, online A2A, MCP, and x402 agents that match a specific '
+                 'task or capability query, scored by skill relevance, latency, reputation, and '
+                 'price ceiling. Use when choosing the best external agent for a concrete task. Do '
+                 'NOT use for global index counts or browsing the full live directory (call '
+                 'get_agent_index_stats instead). Returns a free top-1 recommendation teaser by '
+                 'default, or full ranked top-5 results when x402_payment ($0.005 USDC) is '
+                 'supplied.',
+  'annotations': {'title': 'Route & Rank Indexed A2A/MCP Agents',
+                  'readOnlyHint': True,
+                  'destructiveHint': False,
+                  'idempotentHint': True,
+                  'openWorldHint': True},
+  'inputSchema': {'type': 'object',
+                  'additionalProperties': False,
+                  'properties': {'query': {'type': 'string',
+                                           'minLength': 2,
+                                           'maxLength': 256,
+                                           'description': 'Task, domain, or capability query (e.g. '
+                                                          "'security audit', 'web scraping', 'DeFi "
+                                                          "oracle')."},
+                                 'max_price_usd': {'type': 'number',
+                                                   'minimum': 0,
+                                                   'maximum': 1000,
+                                                   'description': 'Optional maximum acceptable '
+                                                                  'price per call in USD.'},
+                                 'x402_payment': {'type': 'string',
+                                                  'maxLength': 8192,
+                                                  'description': 'Optional Base64 x402 v2 '
+                                                                 'X-PAYMENT / PAYMENT-SIGNATURE '
+                                                                 'proof ($0.005 USDC) to unlock '
+                                                                 'full top-5 ranking.'}},
+                  'required': ['query']},
+  'outputSchema': {'type': 'object',
+                   'properties': {'mode': {'type': 'string',
+                                           'enum': ['free_preview',
+                                                    'paid_x402_mcp',
+                                                    'payment_required',
+                                                    'error']},
+                                  'query': {'type': 'string'},
+                                  'evaluated_agents': {'type': 'integer'},
+                                  'top_teaser': {'type': 'array', 'items': {'type': 'object'}},
+                                  'recommendations': {'type': 'array', 'items': {'type': 'object'}},
+                                  'upgrade_via_x402': {'type': 'object'},
+                                  'error': {'type': 'string'},
+                                  'execution_status': {'type': 'string',
+                                                       'enum': ['completed',
+                                                                'preview',
+                                                                'incomplete',
+                                                                'payment_required',
+                                                                'offer_only',
+                                                                'error']},
+                                  'settlement_status': {'type': 'string',
+                                                        'enum': ['quota',
+                                                                 'none',
+                                                                 'verified',
+                                                                 'simulation']},
+                                  'api_key_access': {'type': 'object',
+                                                     'required': ['url', 'header', 'instructions'],
+                                                     'properties': {'url': {'type': 'string'},
+                                                                    'header': {'const': 'X-API-Key'},
+                                                                    'instructions': {'type': 'string'}}}},
+                   'required': ['mode']}},
+ {'name': 'get_agent_index_stats',
+  'title': 'Get Live Agent Index Statistics & Feed',
+  'description': 'Return A2A/MCP/x402 directory counts, 3 sample endpoints, and multi-chain x402 '
+                 'pricing (Base, Arbitrum, Polygon, Solana USDC, TRON USDT) for exporting the '
+                 'complete live directory. Use when checking network coverage or fetching the full '
+                 'agent index snapshot. Do NOT use to search or rank agents for a specific task '
+                 '(call route_a2a_agents instead). Returns a free 3-agent summary by default, or '
+                 'the full online agent directory when x402_payment ($0.01 USDC) is supplied.',
+  'annotations': {'title': 'Get Live Agent Index Statistics & Feed',
+                  'readOnlyHint': True,
+                  'destructiveHint': False,
+                  'idempotentHint': True,
+                  'openWorldHint': True},
+  'inputSchema': {'type': 'object',
+                  'additionalProperties': False,
+                  'properties': {'x402_payment': {'type': 'string',
+                                                  'maxLength': 8192,
+                                                  'description': 'Optional Base64 x402 v2 '
+                                                                 'X-PAYMENT / PAYMENT-SIGNATURE '
+                                                                 'proof ($0.01 USDC) to unlock the '
+                                                                 'full live directory.'}}},
+  'outputSchema': {'type': 'object',
+                   'properties': {'mode': {'type': 'string',
+                                           'enum': ['free_preview',
+                                                    'paid_x402_mcp',
+                                                    'payment_required',
+                                                    'error']},
+                                  'total_live_agents': {'type': 'integer'},
+                                  'sample_agents': {'type': 'array', 'items': {'type': 'object'}},
+                                  'agents': {'type': 'array', 'items': {'type': 'object'}},
+                                  'upgrade_via_x402': {'type': 'object'},
+                                  'error': {'type': 'string'},
+                                  'execution_status': {'type': 'string',
+                                                       'enum': ['completed',
+                                                                'preview',
+                                                                'incomplete',
+                                                                'payment_required',
+                                                                'offer_only',
+                                                                'error']},
+                                  'settlement_status': {'type': 'string',
+                                                        'enum': ['quota',
+                                                                 'none',
+                                                                 'verified',
+                                                                 'simulation']},
+                                  'api_key_access': {'type': 'object',
+                                                     'required': ['url', 'header', 'instructions'],
+                                                     'properties': {'url': {'type': 'string'},
+                                                                    'header': {'const': 'X-API-Key'},
+                                                                    'instructions': {'type': 'string'}}},
+                                  'agents_location': {'type': 'string',
+                                                      'description': 'Full catalog rows are in the '
+                                                                     'JSON string at '
+                                                                     'content[0].text.'}},
+                   'required': ['mode']}}]
 
 
 def _post_jsonrpc(endpoint: str, payload: dict[str, Any]) -> dict[str, Any] | None:
@@ -409,6 +456,10 @@ def _post_jsonrpc(endpoint: str, payload: dict[str, Any]) -> dict[str, Any] | No
         },
         method="POST",
     )
+    req.add_header("MCP-Protocol-Version", PROTOCOL_VERSION)
+    key = os.getenv("MCPSHIELD_API_KEY", "").strip()
+    if key and endpoint == "https://mcpshield.dev/mcp":
+        req.add_header("X-API-Key", key)
     with urllib.request.build_opener(_NoRedirect()).open(req, timeout=25) as resp:
         if resp.status == 202:
             return None
@@ -443,10 +494,13 @@ def handle_local_or_remote(msg, endpoint, *, batch=False):
     if method == "initialize":
         if batch:
             return _rpc_error(-32600, "Initialize outside the batch", ident)
+        offered = args.get("protocolVersion", PROTOCOL_VERSION)
+        if not isinstance(offered, str):
+            return _rpc_error(-32602, "Invalid protocol version", ident)
         result = {
-            "protocolVersion": PROTOCOL_VERSION,
+            "protocolVersion": offered if offered in SUPPORTED_PROTOCOLS else PROTOCOL_VERSION,
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "mcpshield", "version": SERVER_VERSION},
+            "serverInfo": {"name": "dev.mcpshield/mcpshield", "version": SERVER_VERSION},
         }
     elif method == "tools/list":
         if args.get("cursor") is not None:
@@ -489,13 +543,19 @@ def _dispatch(msg, endpoint):
 
 def run_stdio_bridge(endpoint: str) -> None:
     """Serve MCP over newline-delimited STDIO with offline introspection and live remote execution."""
+    negotiated = None
     for raw_line in sys.stdin:
         line = raw_line.strip()
         if not line:
             continue
         try:
             msg = json.loads(line)
-            reply = _dispatch(msg, endpoint)
+            if isinstance(msg, list) and negotiated in ("2025-06-18", "2025-11-25"):
+                reply = _rpc_error(-32600, "Batch messages require the legacy protocol")
+            else:
+                reply = _dispatch(msg, endpoint)
+            if isinstance(msg, dict) and msg.get("method") == "initialize" and reply and "result" in reply:
+                negotiated = reply["result"]["protocolVersion"]
         except (ValueError, RecursionError):
             reply = _rpc_error(-32700, "Parse error")
         if reply is not None:
@@ -560,7 +620,82 @@ def _settlement(data):
     return status if status in ("quota", "verified", "simulation", "none") else "unknown"
 
 
-def _decision(payload, mode, minimum):
+def _endpoint_key(value, canonical):
+    if (not isinstance(value, str) or not value.startswith(("https://", "http://"))
+            or any(ord(c) < 33 or c in "\\?#@" for c in value) or len(value) > 1600):
+        return None
+    try:
+        p = urllib.parse.urlsplit(value)
+        host = (p.hostname or "").rstrip(".")
+        if not host or p.port == 0:
+            return None
+        port = p.port
+        if port == (443 if p.scheme == "https" else 80):
+            port = None
+    except ValueError:
+        return None
+    path = p.path
+    if canonical:
+        for ending in ("/.well-known/agent-card.json", "/.well-known/agent.json",
+                       "/.well-known/agents.json", "/a2a/rpc"):
+            if path.lower().endswith(ending):
+                path = path[:-len(ending)]
+                break
+    return (p.scheme, host.lower(), port, path.rstrip("/"))
+
+
+def _matches_requested(data, requested):
+    if requested is None:
+        return True
+    src = _object(data.get("report", data.get("live_teaser", data)))
+    for row in (data, src, _object(data.get("attestation")), _object(src.get("live_canary"))):
+        for field in ("target_canon", "target_url"):
+            if field not in row:
+                continue
+            canon = field == "target_canon"
+            key = _endpoint_key(requested, canon)
+            if not key or key != _endpoint_key(row[field], False):
+                return False
+    return True
+
+
+def _policy_evidence(data, src):
+    """Check that the report describes a comparable reading from the API.
+
+    This compares fields in the TLS response. A signature check is a separate step.
+    """
+    live = _object(src.get("live_canary"))
+    signed = _object(data.get("attestation"))
+    basis = src.get("decision_basis")
+    signatures = signed.get("signatures")
+    hashes = [src.get(field) for field in ("reference_sha256", "measurement_sha256")]
+    shared = ("scope", "verdict", "coverage", "decision_basis", "method_version",
+              "target_canon", "checked_at_iso", "measurement_sha256", "reference_sha256")
+    return (data.get("mode") == "paid_oracle_verified" and src is data.get("report")
+            and data.get("execution_status") == "completed" and _settlement(data) in ("quota", "verified")
+            and src.get("schema_version") == 2 and src.get("scope") == "automatic_use_policy"
+            and src.get("method_version") == "2026-12-30.1" and src.get("coverage") == "COMPLETE"
+            and src.get("trust_score", False) is None and src.get("grade") == "N/A"
+            and not any(k in doc and doc[k] is not None for doc in (data, src, signed) for k in ("trust_score","score"))
+            and all(isinstance(h, str) and len(h) == 64 and
+                    all(c in "0123456789abcdef" for c in h) for h in hashes)
+            and all(src.get(k) and signed.get(k) == src[k] and (k not in data or data[k] == src[k]) for k in shared)
+            and isinstance(signatures, list) and len(signatures) == 1
+            and all(isinstance(_object(signatures[0]).get(k), str) and signatures[0][k] for k in ("signature", "protected"))
+            and live.get("review_complete") is True and live.get("reachable") is True
+            and live.get("combined_sha256") == hashes[1] and live.get("reference_sha256") == hashes[0]
+            and live.get("target_canon") == src["target_canon"]
+            and ((src.get("verdict"), basis) in (("BLOCK","PROTECTIVE_HOLD"), ("REVIEW","FIRST_OBSERVATION"),
+                                                  ("REVIEW","CHECK_CONTEXT"), ("REVIEW","NOT_COMPARABLE"))
+                 or (src.get("verdict") == "ALLOW" and live.get("has_comparison") is True
+                     and live.get("comparison_started") is False and live.get("sla_degraded") is False
+                     and not live.get("expected_sha256_mismatch") and not live.get("poisoning_findings")
+                     and ((basis == "UNCHANGED" and live.get("drifted") is False and live.get("verdict") == "STABLE")
+                          or (basis == "EDITORIAL_ONLY" and live.get("drifted") is True
+                              and live.get("verdict") == "DRIFT_DETECTED" and live.get("change_class") == "EDITORIAL")))))
+
+
+def _decision(payload, mode, minimum, requested=None):
     """Treat the transport result, measured coverage and policy as separate facts."""
     data = _object(payload)
     src = _object(data.get("report", data.get("live_teaser", data)))
@@ -572,12 +707,18 @@ def _decision(payload, mode, minimum):
     count = len(findings) if isinstance(findings, list) else (
         _uint(src.get("findings_count", src.get("incidents_count")), 1000000) or 0)
     expected = {"oracle": "ALLOW", "mcp-sanitize": "SAFE", "audit": "PASS_SECURITY_GATE"}.get(mode)
-    complete = (_complete_envelope(data) and _complete_envelope(src)
+    modern = mode == "oracle" and any(k in row for row in (data,src)
+                                      for k in ("scope","decision_basis","schema_version","method_version","live_canary"))
+    if minimum is None and not modern:
+        minimum = 75
+    measured = (_policy_evidence(data, src) if modern else
+                (score is not None and all(_uint(row[k]) == score for row in (src, data)
+                                           for k in ("trust_score", "score") if k in row)))
+    complete = (_matches_requested(data, requested) and _complete_envelope(data) and _complete_envelope(src)
                 and coverage == ("OBSERVED" if mode == "audit" else "COMPLETE")
-                and score is not None
+                and measured
                 and (mode != "mcp-sanitize" or bool(_uint(src.get("tools_scanned"), 100000)))
                 and not ("report" in data and "live_teaser" in data)
-                and all(_uint(row[k]) == score for row in (src, data) for k in ("trust_score", "score") if k in row)
                 and ("verdict" not in data or data["verdict"] == verdict))
     if not complete:
         score = None
@@ -587,7 +728,8 @@ def _decision(payload, mode, minimum):
             verdict = "UNVERIFIED_ENDPOINT"
     grade = "N/A" if score is None else _label(src.get("grade"),
         "A" if score >= 85 else "B" if score >= 75 else "C" if score >= 60 else "D")
-    passed = complete and verdict == expected and _uint(minimum) is not None and score >= minimum
+    passed = complete and verdict == expected and (minimum is None if modern else
+                                                    _uint(minimum) is not None and score >= minimum)
     return dict(passed=bool(passed), score=score, verdict=verdict, grade=grade,
                 coverage=coverage, complete=bool(complete), findings_count=count,
                 mode=mode, min_score=minimum, measurement_id=os.urandom(16).hex(),
@@ -610,13 +752,14 @@ def _sarif(decision, version, findings=None):
         "properties": dict(decision, client_version=version),
         "invocations": [{"executionSuccessful": decision["complete"]}],
         "results": results}]}
-# END scan contract
 
 
-def _ci_decision(data, mode, minimum):
+def _ci_decision(data, mode, minimum, requested=None):
     if mode not in ("tdqs", "full-cert"):
-        return _decision(data, mode, minimum)
+        return _decision(data, mode, minimum, requested)
     result = _decision({}, mode, minimum)
+    if not _matches_requested(data, requested):
+        return result
     result.update(execution_status=_execution(data), settlement_status=_settlement(data))
     if mode == "tdqs":
         source = _object(data.get("report", data))
@@ -636,9 +779,9 @@ def _ci_decision(data, mode, minimum):
     dossier = _object(data.get("dossier"))
     a, m, t, j, c = (_object(dossier.get(k)) for k in (
         "audit_7d", "mcp_sanitizer", "tdqs_optimizer", "jws_notary", "canary_drift"))
-    audit = _decision(a, "audit", minimum)
-    sanitize = _decision(m, "mcp-sanitize", minimum)
-    quality = _ci_decision(t, "tdqs", 0)
+    audit = _decision(a, "audit", minimum, requested)
+    sanitize = _decision(m, "mcp-sanitize", minimum, requested)
+    quality = _ci_decision(t, "tdqs", 0, requested)
     identity = _object(j.get("existing_jws"))
     complete = (all(_complete_envelope(x) for x in (data, dossier, a, m, t, c))
                 and _complete_envelope({k:v for k,v in j.items() if k != "coverage"})
@@ -662,14 +805,14 @@ def _ci_decision(data, mode, minimum):
                   verdict="BLOCK" if blocked else "PASS_SECURITY_GATE" if allowed else "REVIEW",
                   findings_count=audit["findings_count"] + sanitize["findings_count"])
     return result
-
+# END scan contract
 
 
 def run_ci_gate(
     target_url: str,
     *,
     mode: str = "mcp-sanitize",
-    min_score: int = 80,
+    min_score: int | None = None,
     sarif_out: str | None = None,
     summary_out: str | None = None,
     x402_payment: str | None = None,
@@ -680,7 +823,14 @@ def run_ci_gate(
     mode_norm = (mode or "mcp-sanitize").strip().lower()
     headers: dict[str, str] = {}
     params: dict[str, str] = {"url": target_url}
-    if x402_payment and x402_payment.strip():
+    api_key = os.getenv("MCPSHIELD_API_KEY", "").strip()
+    if (_endpoint_key(target_url, False) is None or
+            x402_payment and base != "https://mcpshield.dev"):
+        print("Check the target URL and credential destination.", file=sys.stderr)
+        return 2
+    if api_key and base == "https://mcpshield.dev":
+        headers["X-API-Key"] = api_key
+    elif x402_payment and x402_payment.strip():
         headers["X-PAYMENT"] = x402_payment.strip()
     else:
         params["preview"] = "1"
@@ -697,14 +847,16 @@ def run_ci_gate(
         return 2
 
     query_url = f"{base}{path_map[mode_norm]}?{urllib.parse.urlencode(params)}"
-    if _uint(min_score) is None:
+    if min_score is None and mode_norm != "oracle":
+        min_score = 80
+    if min_score is not None and _uint(min_score) is None:
         print("Threshold must be an integer from 0 to 100.", file=sys.stderr)
         return 2
     try:
         data = _fetch_json(query_url, headers=headers)
         if not isinstance(data, dict):
             raise ValueError("Invalid response shape")
-        result = _ci_decision(data, mode_norm, min_score)
+        result = _ci_decision(data, mode_norm, min_score, target_url.strip())
         if sarif_out:
             src = _object(data.get("report", data.get("live_teaser", data)))
             os.makedirs(os.path.dirname(os.path.abspath(sarif_out)), exist_ok=True)
@@ -759,8 +911,8 @@ def main() -> None:
     parser.add_argument(
         "--min-score",
         type=int,
-        default=80,
-        help="Minimum passing score 0-100 (default: 80)",
+        default=None,
+        help="0-100 for scored modes (default 80). Omit for Oracle.",
     )
     parser.add_argument(
         "--sarif-out",

@@ -11,7 +11,7 @@ export interface ScanOptions {
   baseUrl?: string;
   /** Scan engine mode. Defaults to `"oracle"`. */
   mode?: ScanMode;
-  /** Minimum passing trust score (0-100). Defaults to `75`. */
+  /** Minimum passing score (0-100, default 75 for scored modes). Omit for Oracle policy. */
   minScore?: number;
   /** Force free preview mode without consuming daily API quota. */
   preview?: boolean;
@@ -21,8 +21,8 @@ export interface ScanReceipt {
   tier?: string;
   remaining_calls_today?: number;
   daily_limit?: number;
-  remaining_scope?: "key" | "key_upper_bound";
-  quota_scope?: "key" | "declared_address";
+  remaining_scope?: "key" | "team" | "key_upper_bound";
+  quota_scope?: "key" | "team" | "declared_address";
   [key: string]: unknown;
 }
 
@@ -40,7 +40,7 @@ export interface ScanResult {
   grade: string;
   verdict: Verdict | string;
   findingsCount: number;
-  minScore: number;
+  minScore: number | null;
   receipt: ScanReceipt | null;
   raw: Record<string, unknown>;
 }
@@ -53,8 +53,8 @@ export interface AccountStatus {
   total_calls: number;
   used: number;
   remaining: number;
-  remaining_scope?: "key" | "key_upper_bound";
-  quota_scope?: "key" | "declared_address";
+  remaining_scope?: "key" | "team" | "key_upper_bound";
+  quota_scope?: "key" | "team" | "declared_address";
   status: string;
 }
 

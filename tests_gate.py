@@ -68,6 +68,25 @@ class Gate(unittest.TestCase):
             self.assertEqual(send.call_count, 5)
 
     @patch.dict(os.environ, {"GITHUB_STEP_SUMMARY":"", "GITHUB_OUTPUT":""})
+    def test_versions_and_schema(self):
+        for version in ("2025-11-25","2025-06-18","2025-03-26"):
+            init=ci.handle_local_or_remote({"jsonrpc":"2.0","id":0,"method":"initialize",
+                "params":{"protocolVersion":version}}, "https://service.invalid/mcp")
+            self.assertEqual(init["result"]["protocolVersion"], version)
+        tools={t["name"]:t for t in ci.TOOLS_SPEC}
+        self.assertIn("deep",tools["scan_mcp_tool_poisoning"]["inputSchema"]["properties"])
+        self.assertEqual(len(tools),6)
+        for t in tools.values():
+            self.assertEqual(t["outputSchema"]["type"],"object")
+
+    def test_key_and_target_boundaries(self):
+        with patch.dict(os.environ, {"MCPSHIELD_API_KEY":"mcps_test_only"}), \
+                patch.object(cli, "_http_get_json", side_effect=AssertionError("network")), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.run_cli(["scan", TARGET+"?private=1"]),2)
+            self.assertEqual(cli.run_cli(["scan",TARGET,"--base-url","https://elsewhere.invalid"]),2)
+            self.assertEqual(cli.run_cli(["account","--base-url","https://elsewhere.invalid"]),2)
+
     def test_scoped_bundle(self):
         complete = {"dossier": DOSSIER}
         self.assertTrue(ci._ci_decision(complete, "full-cert", 80)["passed"])
@@ -104,6 +123,9 @@ class Gate(unittest.TestCase):
             ("mcp-sanitize", {**SCAN, "review_complete": False}, 0, False),
             ("mcp-sanitize", {**SCAN, "execution_status": "payment_required"}, 0, False),
             ("mcp-sanitize", {**SCAN, "tools_scanned": 0}, 0, False),
+            ("mcp-sanitize", {**SCAN, "target_url": TARGET}, 0, True),
+            ("mcp-sanitize", {**SCAN, "target_url": TARGET + "-wrong"}, 0, False),
+            ("mcp-sanitize", {**SCAN, "target_canon": "https://other.invalid/mcp"}, 0, False),
             ("mcp-sanitize", {**SCAN, "checks_run": 0}, 0, False),
             ("mcp-sanitize", {"coverage":"OFFER_ONLY", "report": SCAN}, 0, False),
             ("mcp-sanitize", {"mode": "payment_required", "report":SCAN}, 0, False),

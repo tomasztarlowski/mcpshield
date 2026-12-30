@@ -34,7 +34,7 @@ function parseArgs(argv) {
     apiKey: process.env.MCPSHIELD_API_KEY || "",
     baseUrl: DEFAULT_BASE_URL,
     mode: "oracle",
-    minScore: 75,
+    minScore: undefined,
     sarif: "",
     preview: false,
     json: false,
@@ -105,7 +105,7 @@ async function main() {
   } else {
     console.log("  Coverage:", coverage, "| Measurement:", measurementId);
     console.log(`MCPShield [${passed ? "PASS" : "FAIL"}] ${opts.url.trim()}`);
-    console.log(`  Verdict  : ${verdict}  |  Trust Score: ${score === null ? "N/A" : score + "/100"} (Grade ${grade})  |  Threshold: >=${opts.minScore}`);
+    console.log(`  Verdict  : ${verdict}  |  Trust Score: ${score === null ? "N/A" : score + "/100"} (Grade ${grade})  |  Threshold: ${result.minScore === null ? "policy" : ">=" + result.minScore}`);
     console.log(`  Findings : ${findingsCount}  |  Mode: ${mode}`);
     if (receipt?.remaining_calls_today !== undefined) {
       console.log(`  Quota    : ${receipt.remaining_scope==="key_upper_bound" ? "up to " : ""}${receipt.remaining_calls_today} remaining today (plan: ${receipt.tier || "api"})`);

@@ -1,6 +1,6 @@
 {
   "name": "mcpshield-dev",
-  "version": "1.4.20",
+  "version": "1.4.21",
   "description": "CLI, ESM SDK and TypeScript definitions for checking public MCP and A2A metadata with CI policy decisions and SARIF output.",
   "type": "module",
   "main": "./index.js",

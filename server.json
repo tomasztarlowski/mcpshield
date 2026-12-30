@@ -1,10 +1,10 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "dev.mcpshield/mcpshield",
-  "title": "MCPShield.dev - MCP tool metadata and A2A checks",
-  "description": "Inspect advertised tool metadata and observed changes. Results describe coverage and review signals.",
+  "title": "MCPShield.dev - MCP and A2A checks",
+  "description": "Check public tool descriptions for suspicious instructions and monitor changes in published fields.",
   "websiteUrl": "https://mcpshield.dev/about",
-  "version": "1.0.2",
+  "version": "1.4.21",
   "icons": [
     {
       "src": "https://mcpshield.dev/icon.png",
