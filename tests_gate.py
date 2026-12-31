@@ -7,9 +7,8 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import threading
+import urllib.request
 import unittest
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
 
 import mcpshield_mcp as ci
@@ -30,17 +29,25 @@ DOSSIER = {
 }
 
 
-class Local(BaseHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
+@contextlib.contextmanager
+def workdir(path):
+    previous = Path.cwd()
+    try:
+        os.chdir(path)
+        yield
+    finally:
+        os.chdir(previous)
 
-    def do_GET(self):
-        assert "Authorization" not in self.headers
-        self.server.requests.append(self.path)
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.end_headers()
-        self.wfile.write(json.dumps(self.server.payload).encode("utf-8"))
+
+class Offline:
+    def __init__(self):
+        self.requests = []
+
+    def open(self, request, **kwargs):
+        if request.host != "mcpshield.dev" or request.type != "https" or request.has_header("Authorization") or request.has_header("X-api-key"):
+            raise AssertionError("Unexpected preview destination or credentials")
+        self.requests.append(request.selector)
+        return io.BytesIO(json.dumps(self.payload).encode())
 
 
 class Gate(unittest.TestCase):
@@ -137,15 +144,13 @@ class Gate(unittest.TestCase):
             samples.append(("mcp-sanitize", {**SCAN, "verdict":verdict}, 0, False))
         for value in (None, "95", 105, True):
             samples.append(("mcp-sanitize", {**SCAN, "trust_score":value}, 0, False))
-        with tempfile.TemporaryDirectory() as t, ThreadingHTTPServer(("127.0.0.1",0), Local) as server:
-            server.requests = []
-            base = "http://127.0.0.1:" + str(server.server_port)
-            worker = threading.Thread(target=server.serve_forever, daemon=True)
-            worker.start()
+        server = Offline()
+        with tempfile.TemporaryDirectory() as t, workdir(t), patch.object(urllib.request.OpenerDirector, "open", server.open):
+            base = "https://mcpshield.dev"
             for mode, payload, threshold, passed in samples:
                 server.payload = payload
                 opts = ["scan", TARGET, "--base-url", base, "--mode", mode, "--min-score", str(threshold),
-                        "--json", "--preview", "--sarif", str(Path(t)/"test.sarif")]
+                        "--json", "--preview", "--sarif", "test.sarif"]
                 results = []
                 for runtime in ("action","python","node"):
                     with self.subTest(mode=mode, runtime=runtime, payload=payload):
@@ -156,12 +161,14 @@ class Gate(unittest.TestCase):
                         with patch.dict(os.environ, {"GITHUB_STEP_SUMMARY":"","GITHUB_OUTPUT":"","MCPSHIELD_API_KEY":"fixture-should-not-be-sent"}):
                             with contextlib.redirect_stdout(stream):
                                 if runtime=="action":
-                                    rc=ci.run_ci_gate(TARGET, mode=mode, min_score=threshold, base_url=base, sarif_out=str(sarif))
+                                    with patch.dict(os.environ, {"MCPSHIELD_API_KEY":""}):
+                                        rc=ci.run_ci_gate(TARGET, mode=mode, min_score=threshold, base_url=base, sarif_out=str(sarif))
                                 elif runtime=="python":
                                     rc=cli.run_cli(opts)
                                 else:
-                                    run=subprocess.run(["node", str(ROOT/"node/bin/mcpshield.js"), *opts],
-                                                       capture_output=True,text=True,timeout=15)
+                                    run=subprocess.run(["node", "--import", str(ROOT/"tests/mock-fetch.mjs"), str(ROOT/"node/bin/mcpshield.js"), *opts],
+                                                       env={**os.environ,"MOCK_RESPONSE":json.dumps(payload)}, capture_output=True,text=True,timeout=15)
+                                    server.requests.extend(line[5:] for line in run.stderr.splitlines() if line.startswith("TEST:"))
                                     rc=run.returncode
                                     stream.write(run.stdout)
                         self.assertEqual(len(server.requests),1)
@@ -179,8 +186,110 @@ class Gate(unittest.TestCase):
                         self.assertIs(obj.get("ok",obj.get("passed")),passed)
                         results.append({k:v for k,v in props.items() if k!="measurement_id"})
                 self.assertEqual(results, [results[0]]*3)
-            server.shutdown()
-            worker.join(timeout=3)
+
+    def test_fixed_service_and_report_names(self):
+        with patch.object(urllib.request.OpenerDirector, "open", side_effect=AssertionError("network")), \
+                contextlib.redirect_stderr(io.StringIO()), patch.dict(os.environ, {"MCPSHIELD_API_KEY":""}):
+            for address in ("http://example.invalid", "https://other.invalid", "https://mcpshield.dev.invalid"):
+                with self.assertRaises(ValueError):
+                    ci._post_jsonrpc(address, {})
+                self.assertEqual(cli.run_cli(["scan", TARGET, "--preview","--base-url",address]),2)
+                self.assertEqual(ci.run_ci_gate(TARGET, base_url=address),2)
+            for name in ("../parent.sarif","folder/other.sarif","file.txt"):
+                self.assertEqual(ci.run_ci_gate(TARGET,sarif_out=name),2)
+            self.assertEqual(ci.run_ci_gate(TARGET,summary_out="../summary.md"),2)
+
+    def test_runner_files(self):
+        import uuid
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            work=root/"repo"/"repo"
+            work.mkdir(parents=True)
+            folder=root/"_temp"/"_runner_file_commands"
+            folder.mkdir(parents=True)
+            output=folder/("set_output_"+str(uuid.uuid4()))
+            output.write_text("previous=1\n")
+            with workdir(work),patch.dict(os.environ,{"GITHUB_ACTIONS":"true","RUNNER_TEMP":str(root/"_temp"),
+                                                     "GITHUB_OUTPUT":str(output)}):
+                for client in (cli,ci):
+                    client._append_runner("GITHUB_OUTPUT","allowed=yes\n")
+                    with patch.dict(os.environ,{"GITHUB_OUTPUT":str(work/output.name)}),self.assertRaises(ValueError):
+                        client._append_runner("GITHUB_OUTPUT","bad=1")
+                self.assertEqual(output.read_text(),"previous=1\nallowed=yes\nallowed=yes\n")
+                output.unlink()
+                target=work/"other"
+                target.write_text("unchanged")
+                output.symlink_to(target)
+                with self.assertRaises((ValueError,OSError)):
+                    cli._append_runner("GITHUB_OUTPUT","bad=1")
+                self.assertEqual(target.read_text(),"unchanged")
+
+    def test_refuse_existing_and_linked_outputs_before_request(self):
+        target = Path(__file__).parent.resolve()
+        with tempfile.TemporaryDirectory() as tmp, workdir(tmp), \
+                patch.dict(os.environ, {"GITHUB_ACTIONS":"false", "GITHUB_STEP_SUMMARY":"",
+                                        "GITHUB_OUTPUT":"", "MCPSHIELD_API_KEY":"fixture-test"}), \
+                patch.object(urllib.request.OpenerDirector,"open") as post, contextlib.redirect_stderr(io.StringIO()):
+            path=Path("keep.sarif")
+            path.write_text("unchanged")
+            Path("alias.sarif").symlink_to(path)
+            Path("lost.sarif").symlink_to("missing.sarif")
+            for name in ("keep.sarif","alias.sarif","lost.sarif"):
+                self.assertEqual(cli.run_cli(["scan", TARGET, "--sarif", name]),2)
+                self.assertEqual(ci.run_ci_gate(TARGET,sarif_out=name),2)
+                run=subprocess.run(["node","--import",(target/"tests/mock-fetch.mjs").as_uri(),
+                                    str(target/"node/bin/mcpshield.js"),"scan",TARGET,"--preview","--sarif",name],
+                                   capture_output=True,text=True,timeout=10)
+                self.assertEqual(run.returncode,2)
+                self.assertNotIn("TEST:",run.stderr)
+            post.assert_not_called()
+            self.assertEqual(path.read_text(),"unchanged")
+            self.assertFalse(Path("missing.sarif").exists())
+
+    def test_hosted_runner_event_and_summary(self):
+        import uuid
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            work=root/"demo"/"demo"
+            work.mkdir(parents=True)
+            folder=root/"_temp"/"_runner_file_commands"
+            folder.mkdir(parents=True)
+            summary=folder/("step_summary_"+str(uuid.uuid4()))
+            summary.write_text("")
+            event=root/"_temp"/"_github_workflow"/"event.json"
+            event.parent.mkdir()
+            event.write_text("{}")
+            with workdir(work),patch.dict(os.environ,{"GITHUB_ACTIONS":"true","RUNNER_TEMP":str(root/"_temp"),
+                                  "GITHUB_STEP_SUMMARY":str(summary),"GITHUB_EVENT_PATH":str(event)}):
+                for client in (ci,cli):
+                    self.assertEqual(client._runner_path("GITHUB_EVENT_PATH"),event)
+                    client._check_runner_destination("GITHUB_STEP_SUMMARY")
+                    client._append_runner("GITHUB_STEP_SUMMARY","example\n")
+                    with patch.dict(os.environ,{"GITHUB_EVENT_PATH":str(work/"event.json")}),self.assertRaises(ValueError):
+                        client._runner_path("GITHUB_EVENT_PATH")
+                    with patch.dict(os.environ,{"GITHUB_OUTPUT":str(summary)}),self.assertRaises(ValueError):
+                        client._runner_path("GITHUB_OUTPUT")
+                self.assertEqual(summary.read_text(),"example\nexample\n")
+                os.link(summary,work/"duplicate")
+                for client in (ci,cli):
+                    with self.assertRaises((ValueError, OSError)):
+                        client._check_runner_destination("GITHUB_STEP_SUMMARY")
+                    with self.assertRaises((ValueError, OSError)):
+                        client._append_runner("GITHUB_STEP_SUMMARY","unexpected")
+                self.assertEqual(summary.read_text(),"example\nexample\n")
+
+    def test_scope_and_redirects(self):
+        with patch.object(urllib.request.OpenerDirector, "open") as post, \
+                contextlib.redirect_stderr(io.StringIO()), \
+                patch.dict(os.environ, {"GITHUB_EVENT_NAME":"pull_request",
+                    "MCPSHIELD_API_KEY":"fixture-test","GITHUB_REPOSITORY":"org/" + "."*50000}):
+            self.assertEqual(cli._ci_comment(),2)
+            self.assertEqual(cli.run_cli(["account", "--base-url","https://other.invalid"]),2)
+            self.assertEqual(cli.run_cli(["scan",TARGET,"--base-url","https://other.invalid"]),2)
+            post.assert_not_called()
+            for client in (ci,cli):
+                self.assertIsNone(client._NoRedirect().redirect_request(None,None,302,"",{},"https://other.invalid"))
+
 
 if __name__=="__main__":
     unittest.main()

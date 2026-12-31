@@ -7,6 +7,9 @@ import argparse
 import json
 import os
 import sys
+import stat
+import re
+from pathlib import Path
 import urllib.parse
 import urllib.request
 from typing import Any
@@ -19,8 +22,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 
-DEFAULT_ENDPOINT = os.getenv("MCPSHIELD_ENDPOINT", "https://mcpshield.dev/mcp")
-SERVER_VERSION = "1.4.21"
+DEFAULT_ENDPOINT = "https://mcpshield.dev/mcp"
+SERVER_VERSION = "1.4.22"
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOLS = ("2025-03-26", "2025-06-18", PROTOCOL_VERSION)
 
@@ -446,8 +449,10 @@ TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
 
 
 def _post_jsonrpc(endpoint: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+    if endpoint != DEFAULT_ENDPOINT:
+        raise ValueError("Use the official MCPShield endpoint")
     req = urllib.request.Request(
-        endpoint,
+        DEFAULT_ENDPOINT,
         data=json.dumps(payload).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
@@ -458,7 +463,7 @@ def _post_jsonrpc(endpoint: str, payload: dict[str, Any]) -> dict[str, Any] | No
     )
     req.add_header("MCP-Protocol-Version", PROTOCOL_VERSION)
     key = os.getenv("MCPSHIELD_API_KEY", "").strip()
-    if key and endpoint == "https://mcpshield.dev/mcp":
+    if key:
         req.add_header("X-API-Key", key)
     with urllib.request.build_opener(_NoRedirect()).open(req, timeout=25) as resp:
         if resp.status == 202:
@@ -565,7 +570,9 @@ def run_stdio_bridge(endpoint: str) -> None:
 
 def run_preview_scan(target_url: str, base_url: str = "https://mcpshield.dev") -> None:
     q = urllib.parse.urlencode({"url": target_url, "preview": "1"})
-    url = f"{base_url.rstrip('/')}/api/x402/mcp-sanitize?{q}"
+    if base_url.rstrip("/") != "https://mcpshield.dev" or _endpoint_key(target_url, False) is None:
+        raise ValueError("Invalid preview request")
+    url = f"https://mcpshield.dev/api/x402/mcp-sanitize?{q}"
     req = urllib.request.Request(url, headers={"User-Agent": f"mcpshield-mcp-bridge/{SERVER_VERSION}"})
     with urllib.request.build_opener(_NoRedirect()).open(req, timeout=15) as resp:
         print(resp.read().decode("utf-8"))
@@ -808,6 +815,112 @@ def _ci_decision(data, mode, minimum, requested=None):
 # END scan contract
 
 
+# BEGIN runner files - identical in the standalone Python clients.
+def _report_name(value, suffix):
+    """Output supplied by a workflow is one new file under the working directory."""
+    leaf = os.path.basename(value)
+    if (leaf != value or not leaf.endswith(suffix)
+            or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9._-]{0,117}", leaf[:-len(suffix)])):
+        raise ValueError("Invalid report filename")
+    return Path.cwd() / leaf
+
+
+def _runner_path(variable):
+    """Accept only the matching runner command file or the fixed event file."""
+    value = os.environ.get(variable, "")
+    if not value:
+        return None
+    local, prefix = {
+        "GITHUB_EVENT_PATH": ("event.json", None),
+        "GITHUB_OUTPUT": ("outputs", "set_output_"),
+        "GITHUB_STEP_SUMMARY": ("step-summary", "step_summary_"),
+    }[variable]
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        expected = Path.cwd() / local
+        if value not in (local, str(expected)):
+            raise ValueError("Invalid local runner file")
+        return expected
+    # Runner commands are not workspace files. Derive their roots from the
+    # checkout layout (also valid from a subdirectory), never a supplied path.
+    temp = os.environ.get("RUNNER_TEMP", "")
+    if prefix is None:
+        leaf = "event.json"
+        directory = "_github_workflow"
+        container = Path("/github/workflow")
+    else:
+        import uuid
+        name = os.path.basename(value)
+        if len(name) != len(prefix) + 36 or not name.startswith(prefix):
+            raise ValueError("Invalid command file")
+        leaf = prefix + str(uuid.UUID(name[len(prefix):]))
+        directory = "_runner_file_commands"
+        container = Path("/github/file_commands")
+    if os.name == "posix" and value == str(container / leaf):
+        if not container.parent.is_symlink() and not container.is_symlink():
+            return container / leaf
+    for ancestor in Path.cwd().parents:
+        reserved = ancestor / "_temp"
+        if temp != str(reserved) or reserved.is_symlink():
+            continue
+        folder = reserved / directory
+        expected = folder / leaf
+        if not folder.is_symlink() and str(expected) == value:
+            return expected
+    raise ValueError("Unexpected runner directory")
+
+
+def _regular_descriptor(path, flags, *, create=False):
+    """Check the opened object before reading or writing, never follow a final link."""
+    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    if not hasattr(os, "O_NOFOLLOW") and path.is_symlink():
+        raise ValueError("Links are not accepted")
+    fd = os.open(path, flags | (os.O_CREAT | os.O_EXCL if create else 0), 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("Expected a single regular file")
+        if not hasattr(os, "O_NOFOLLOW") and (path.is_symlink() or not os.path.samestat(info, path.stat())):
+            raise ValueError("Changed file identity")
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _check_runner_destination(variable):
+    """Reject an invalid command file before using any allowance. Check again on write."""
+    path = _runner_path(variable)
+    if path is None:
+        return
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        st = path.lstat()
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+            raise ValueError("Invalid command file")
+    elif os.path.lexists(path):
+        raise ValueError("Local output already exists")
+
+
+def _append_runner(variable, text):
+    path = _runner_path(variable)
+    if path is None:
+        return
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        # A local simulation may only create a new output in the current directory.
+        fd = _regular_descriptor(path, os.O_WRONLY, create=True)
+    else:
+        if path.parent.is_symlink():
+            raise ValueError("Unexpected runner directory")
+        fd = _regular_descriptor(path, os.O_WRONLY | os.O_APPEND)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(text.encode("utf-8"))
+# END runner files
+
+
+def _new_output(path, data):
+    with os.fdopen(_regular_descriptor(path, os.O_WRONLY, create=True), "wb") as f:
+        f.write(data.encode("utf-8"))
+
+
 def run_ci_gate(
     target_url: str,
     *,
@@ -819,16 +932,16 @@ def run_ci_gate(
     base_url: str = "https://mcpshield.dev",
 ) -> int:
     """Run MCPShield CI Security Gate, optionally writing SARIF 2.1.0 and GitHub Job Summary."""
-    base = base_url.rstrip("/")
+    base = "https://mcpshield.dev"
     mode_norm = (mode or "mcp-sanitize").strip().lower()
     headers: dict[str, str] = {}
     params: dict[str, str] = {"url": target_url}
     api_key = os.getenv("MCPSHIELD_API_KEY", "").strip()
     if (_endpoint_key(target_url, False) is None or
-            x402_payment and base != "https://mcpshield.dev"):
+            base_url.rstrip("/") != base):
         print("Check the target URL and credential destination.", file=sys.stderr)
         return 2
-    if api_key and base == "https://mcpshield.dev":
+    if api_key:
         headers["X-API-Key"] = api_key
     elif x402_payment and x402_payment.strip():
         headers["X-PAYMENT"] = x402_payment.strip()
@@ -853,28 +966,30 @@ def run_ci_gate(
         print("Threshold must be an integer from 0 to 100.", file=sys.stderr)
         return 2
     try:
+        sarif = _report_name(sarif_out, ".sarif") if sarif_out else None
+        markdown = _report_name(summary_out, ".md") if summary_out else None
+        for path in (sarif, markdown):
+            if path and os.path.lexists(path):
+                raise ValueError("Report already exists")
+        _check_runner_destination("GITHUB_STEP_SUMMARY")
+        _check_runner_destination("GITHUB_OUTPUT")
         data = _fetch_json(query_url, headers=headers)
         if not isinstance(data, dict):
             raise ValueError("Invalid response shape")
         result = _ci_decision(data, mode_norm, min_score, target_url.strip())
-        if sarif_out:
+        if sarif:
             src = _object(data.get("report", data.get("live_teaser", data)))
-            os.makedirs(os.path.dirname(os.path.abspath(sarif_out)), exist_ok=True)
-            with open(sarif_out, "w", encoding="utf-8") as fh:
-                json.dump(_sarif(result, SERVER_VERSION, src.get("findings")), fh, indent=2)
+            _new_output(sarif, json.dumps(_sarif(result, SERVER_VERSION, src.get("findings")), indent=2) + "\n")
         points = str(result["score"]) if result["score"] is not None else "N/A"
         summary = (f"### MCPShield.dev / {mode_norm}\n\n"
                    f"Decision: {result['verdict']} | Coverage: {result['coverage']} | Score: {points}\n\n"
                    f"Measurement: {result['measurement_id']} | Client: {SERVER_VERSION}\n")
-        for path, how in ((summary_out, "w"), (os.getenv("GITHUB_STEP_SUMMARY"), "a")):
-            if path:
-                with open(path, how, encoding="utf-8") as fh:
-                    fh.write(summary)
-        output = os.getenv("GITHUB_OUTPUT")
-        if output:
-            with open(output, "a", encoding="utf-8") as fh:
-                for key in ("score", "verdict", "grade", "findings_count", "coverage", "measurement_id"):
-                    fh.write(f"{key.replace('_', '-')}={points if key == 'score' else result[key]}\n")
+        if markdown:
+            _new_output(markdown, summary)
+        _append_runner("GITHUB_STEP_SUMMARY", summary)
+        _append_runner("GITHUB_OUTPUT", "".join(
+            f"{k.replace('_', '-')}={points if k == 'score' else result[k]}\n"
+            for k in ("score", "verdict", "grade", "findings_count", "coverage", "measurement_id")))
         print(json.dumps(dict(result, target_url=target_url, client_version=SERVER_VERSION), indent=2))
         return 0 if result["passed"] else 1
     except (OSError, ValueError, RecursionError) as exc:
@@ -889,7 +1004,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--endpoint",
-        default=DEFAULT_ENDPOINT,
+        default=os.getenv("MCPSHIELD_ENDPOINT", DEFAULT_ENDPOINT),
         help="Remote MCPShield Streamable-HTTP endpoint (default: https://mcpshield.dev/mcp)",
     )
     parser.add_argument(
@@ -917,12 +1032,12 @@ def main() -> None:
     parser.add_argument(
         "--sarif-out",
         metavar="PATH",
-        help="Optional output path for SARIF 2.1.0 report",
+        help="New .sarif filename in the working directory",
     )
     parser.add_argument(
         "--summary-out",
         metavar="PATH",
-        help="Optional output path for Markdown summary",
+        help="New .md filename in the working directory",
     )
     parser.add_argument(
         "--x402-payment",
@@ -944,7 +1059,9 @@ def main() -> None:
     elif args.preview_scan:
         run_preview_scan(args.preview_scan)
     else:
-        run_stdio_bridge(args.endpoint)
+        if args.endpoint != DEFAULT_ENDPOINT:
+            parser.error("Use https://mcpshield.dev/mcp for the MCPShield service")
+        run_stdio_bridge(DEFAULT_ENDPOINT)
 
 
 if __name__ == "__main__":

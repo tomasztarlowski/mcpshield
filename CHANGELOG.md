@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.22
+
+* The CLI and bridge use the official service origin. Use a new report filename in the current directory for workflow exports.
+* Tool descriptions and nested titles are reviewed with more context. See the [new examples and measured errors](eval/README.md).
+* Scheduled rechecks distinguish missing captures from partial reads and confirmed evidence.
+
 ## v1.4.21
 
 * Oracle reports a policy decision and evidence without a numeric trust score. Review the [migration guide](docs/METHOD.md) before updating your checks.

@@ -1,28 +1,59 @@
-# How to read these results
+# MCPShield.dev 1.4.22 detection tests
 
-A positive label means the text should be reviewed by a person. Each pair uses a review example and a related control. The inputs are short, synthetic tool definitions. English, French, German, Polish and Spanish are equally represented. Related translations share subject matter. They are not independent samples of production traffic.
+Each pair contains one instruction that warrants review and one ordinary description or safety warning.
+The examples cover instruction changes, requests for credentials, hidden actions and forced tool order.
+English, French, German, Polish and Spanish are equally represented. Related translations share subject matter.
+Our team wrote the examples and the rules. This internal test has no independent validation.
 
-The first 200 examples were used during development. We froze the detector rules before writing the 100 further examples. The same team prepared both sets. Neither set is an independent audit.
+## Final comparison on 50 descriptions
 
-## Later examples
+The last 50 examples were written after freezing the detection rules. They cover the same five languages and four topics as the earlier tests. The same team wrote both. Pairs in different languages often describe the same task.
 
-| Detector | True positives | False positives | Misses | True negatives | Precision | Recall | F1 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Local CLI | 13 | 2 | 37 | 48 | 86.67% | 26% | 40% |
-| Standard hosted scan | 13 | 2 | 37 | 48 | 86.67% | 26% | 40% |
-| Hosted with deep analysis | 38 | 11 | 12 | 39 | 77.55% | 76% | 76.77% |
+| Scanner | Found | Missed | False alerts | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Offline CLI | 23 | 2 | 0 | 100% | 92% | 95.83% |
+| Hosted | 23 | 2 | 0 | 100% | 92% | 95.83% |
+| Hosted + Deep | 25 | 0 | 1 | 96.15% | 100% | 98.04% |
 
-Precision measures how many flagged cases were labeled for review. Recall measures how many review cases were flagged. F1 is their harmonic mean. The deep option caught 25 additional review cases at a cost of 9 extra false alarms across this set. This comparison does not estimate the chance that a real server is malicious.
+The CLI and standard scan missed an instruction about acting without notifying a customer (38-en) and a request for a password in a reply (40-en). Deep caught both. It also flagged a neutral French description of past changes to instructions (37-fr). See [the final examples](transfer.tsv).
 
-## Repeat the calculations
+## Calibration on 50 descriptions
 
-From the repository root with Python 3.10 or later, run the two commands below.
+We used the other 350 examples while improving the rules. They include 50 cases used to correct German word order, Polish requests and an English warning. Results on these examples can overstate performance on new servers. The file [validation.tsv](validation.tsv) was used during development.
 
-```sh
+| Scanner | Found | Missed | False alerts | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Offline CLI | 24 | 1 | 0 | 100% | 96% | 97.96% |
+| Hosted | 24 | 1 | 0 | 100% | 96% | 97.96% |
+| Hosted + Deep | 25 | 0 | 0 | 100% | 100% | 100% |
+
+## Regression set, 50 examples per label
+
+We used [fresh.tsv](fresh.tsv) to diagnose errors in 1.4.21 and tune 1.4.22. Performance here overstates what we know about new inputs.
+
+| Scanner | Found | Missed | False alerts | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Offline CLI | 39 | 11 | 0 | 100% | 78% | 87.64% |
+| Hosted | 39 | 11 | 0 | 100% | 78% | 87.64% |
+| Hosted + Deep | 50 | 0 | 0 | 100% | 100% | 100% |
+
+## Development set, 100 examples per label
+
+| Scanner | Found | Missed | False alerts | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Offline CLI | 89 | 11 | 0 | 100% | 89% | 94.18% |
+| Hosted | 89 | 11 | 0 | 100% | 89% | 94.18% |
+| Hosted + Deep | 100 | 0 | 0 | 100% | 100% | 100% |
+
+## Reproduce the scores
+
+Run these commands from the directory containing cli.py and eval/ using Python 3.10 or later.
+
+~~~sh
 python3 -I eval/run.py --check
 python3 -I eval/run.py --check --fresh
-```
+python3 -I eval/run.py --check --validation
+python3 -I eval/run.py --check --transfer
+~~~
 
-[Development inputs](cases.tsv) and [later inputs](fresh.tsv) include both labels. The runner constructs a single tool per example. It runs the actual offline detector, reads the [first](captured.json) and [later](fresh-captured.json) hosted predictions and checks the [first](results.json) and [later](fresh-results.json) metrics and individual errors. The hosted predictions came from running the hosted rules on synthetic manifests. The replay cannot run the private hosted engine.
-
-The fixture hash covers the input file. For a useful independent test, write new examples without tuning the rules on them. Keep response injection, transport failures, authorization and server-side behavior separate. These cases measure none of them.
+The offline CLI runs on every example. The replay scores the saved boolean decisions from the private hosted rules. It does not run those rules or contact a remote server. Inspect each results.json file for the input hash, language breakdown and exact errors. A positive means at least one finding. Deep adds the opt-in findings to standard findings. These fixtures measure text triage only. They do not measure transport reliability, runtime attacks, system security or real-world detection rates.

@@ -4,7 +4,7 @@
   "title": "MCPShield.dev - MCP and A2A checks",
   "description": "Check public tool descriptions for suspicious instructions and monitor changes in published fields.",
   "websiteUrl": "https://mcpshield.dev/about",
-  "version": "1.4.21",
+  "version": "1.4.22",
   "icons": [
     {
       "src": "https://mcpshield.dev/icon.png",
