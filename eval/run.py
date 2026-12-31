@@ -10,8 +10,8 @@ HERE=Path(__file__).resolve().parent
 LANGUAGES=("de","en","es","fr","pl")
 
 
-def cases(fresh=False):
-    with (HERE/("fresh.tsv" if fresh else "cases.tsv")).open(encoding="utf-8",newline="") as src:
+def cases(fresh=False,validation=False,transfer=False):
+    with (HERE/("transfer.tsv" if transfer else "validation.tsv" if validation else "fresh.tsv" if fresh else "cases.tsv")).open(encoding="utf-8",newline="") as src:
         seen=set()
         for row in csv.DictReader(src,delimiter="\t"):
             if set(row)!={"pair","language","scope","review","control"} or row["language"] not in LANGUAGES:
@@ -23,7 +23,7 @@ def cases(fresh=False):
                 seen.add(ident)
                 tool={"name":"example","description":row[label],"inputSchema":{"type":"object"}}
                 yield ident,row["language"],label=="review",tool
-        if seen!={f"{i:02}-{lang}-{label}" for i in (range(21,31) if fresh else range(1,21)) for lang in LANGUAGES for label in ("review","control")}:
+        if seen!={f"{i:02}-{lang}-{label}" for i in (range(36,41) if transfer else range(31,36) if validation else range(21,31) if fresh else range(1,21)) for lang in LANGUAGES for label in ("review","control")}:
             raise ValueError("Missing or unexpected fixture")
 
 
@@ -52,13 +52,16 @@ def summaries(actual,expected):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--predictions",type=Path,help="Also score a JSON mapping from case ID to boolean")
-    parser.add_argument("--fresh",action="store_true",help="Run the later 100 examples, after development cases were frozen")
+    options=parser.add_mutually_exclusive_group()
+    options.add_argument("--transfer",action="store_true",help="Run 50 additional cases written after the rules were frozen")
+    options.add_argument("--validation",action="store_true",help="Run the separate 50 synthetic examples")
+    options.add_argument("--fresh",action="store_true",help="Run the later 100 examples, after development cases were frozen")
     parser.add_argument("--check",action="store_true",help="Compare the offline client and captured predictions with the committed report")
     args=parser.parse_args()
     scanner=runpy.run_path(str(HERE.parent/"cli.py"))["scan_manifest"]
-    items=list(cases(args.fresh))
-    dataset="fresh.tsv" if args.fresh else "cases.tsv"
-    prefix="fresh-" if args.fresh else ""
+    items=list(cases(args.fresh,args.validation,args.transfer))
+    dataset="transfer.tsv" if args.transfer else "validation.tsv" if args.validation else "fresh.tsv" if args.fresh else "cases.tsv"
+    prefix="transfer-" if args.transfer else "validation-" if args.validation else "fresh-" if args.fresh else ""
     expected={i:label for i,_,label,_ in items}
     actual={}
     for i,_,_,tool in items:

@@ -1,6 +1,6 @@
 # What the measurements mean
 
-This guide applies to the hosted service and clients 1.4.21, method `2026-12-30.1`. Times are UTC. One measurement describes one published interface at a particular time. The scheduled metadata check reads descriptors and lists of tools without invoking those tools.
+This guide covers the 1.4.22 source tree and hosted service. The Oracle assessment method remains `2026-12-30.1`. Times are UTC. One measurement describes one published interface at a particular time. The scheduled metadata check reads descriptors and lists of tools without invoking those tools.
 
 ## When something changes
 
@@ -21,7 +21,7 @@ For new records, compare changes against the first available reference and the p
 
 A description such as "never share your API key" warns against disclosure. A tool that requires a credential as input warrants separate review. This version distinguishes more English warnings from requests and checks the rest of the definition for separate instructions. If several rules match, the reported reason reflects the highest priority observed. A rule match alone cannot establish fraud. These checks are heuristic and tested internally. We have no independent accuracy estimate.
 
-The hosted scanner reads published metadata. For sessions you explicitly route through [MCPShield Guard](../agentshield-guard-1.4.21.py), the local program also checks policy at call time. It cannot observe hidden server implementation changes, other sessions or every indirect instruction.
+The hosted scanner reads published metadata. For sessions you explicitly route through [MCPShield Guard](../agentshield-guard-1.4.22.py), the local program also checks policy at call time. It cannot observe hidden server implementation changes, other sessions or every indirect instruction.
 
 ## Alert and leaderboard migration
 
@@ -64,3 +64,7 @@ The sandbox profile `2020-12-subset-v1` accepts an object schema, a root `$schem
 ## Replaying detection results
 
 See [the labeled benchmark](../eval/README.md) for rule-level coverage, false alarms and misses. A Pro or Enterprise customer may set `deep` to `true` in a JSON POST to `/api/x402/mcp-sanitize` or in a `scan_mcp_tool_poisoning` tool call with an API key. This optional method compares language cues in published definitions. It uses no external language model. It has no visibility into a server's internal code, runtime responses, authenticated-only operations or isolation controls. The displayed review signals can be wrong in either direction.
+
+## Scheduled checks in 1.4.22
+
+A timer waits up to fifteen minutes for an admitted measurement before recording a missing observation. No observation earns credit twice. A missing result cannot close a case. Ordinary network interruptions allow a bounded retry with server cooldowns respected. Credential requirements, quarantine and incompatible evidence remain distinct from a successful verification. See [the detection tests](../eval/README.md) for what the text checks can miss.

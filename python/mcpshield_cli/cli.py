@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 import json
 import os
 import sys
+import stat
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -27,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_BASE_URL = "https://mcpshield.dev"
-CLI_VERSION = "1.4.21"
+CLI_VERSION = "1.4.22"
 
 
 def _upgrade_banner(base_url: str, *, reason: str = "") -> str:
@@ -318,8 +319,12 @@ def _cmd_scan(args: argparse.Namespace, *, opener: Any = None) -> int:
     if _endpoint_key(args.url.strip(), False) is None:
         print("Use a public HTTP(S) URL without credentials, query or fragment.", file=sys.stderr)
         return 2
-    if api_key and not use_preview and base_url != DEFAULT_BASE_URL:
-        print("API keys can only be sent to https://mcpshield.dev.", file=sys.stderr)
+    if base_url != DEFAULT_BASE_URL:
+        print("Use the official MCPShield API address.", file=sys.stderr)
+        return 2
+
+    if args.sarif and os.path.lexists(args.sarif):
+        print("Use a new SARIF file. The existing destination is preserved.", file=sys.stderr)
         return 2
 
     if mode == "oracle":
@@ -333,12 +338,12 @@ def _cmd_scan(args: argparse.Namespace, *, opener: Any = None) -> int:
     if use_preview:
         params["preview"] = "1"
     query_str = urllib.parse.urlencode(params)
-    req_url = f"{base_url}{endpoint}?{query_str}"
+    req_url = f"{DEFAULT_BASE_URL}{endpoint}?{query_str}"
 
     try:
         status, payload = _http_get_json(req_url, api_key="" if use_preview else api_key, timeout=float(args.timeout), opener=opener)
     except Exception as exc:
-        print(f"MCPShield error: failed to reach {base_url} ({type(exc).__name__}: {exc})", file=sys.stderr)
+        print(f"MCPShield error: failed to reach {base_url} ({type(exc).__name__})", file=sys.stderr)
         return 2
 
     if not isinstance(payload, dict):
@@ -353,6 +358,9 @@ def _cmd_scan(args: argparse.Namespace, *, opener: Any = None) -> int:
             print(_upgrade_banner(base_url, reason="API key required or daily quota reached."), file=sys.stderr)
         return 2
 
+    if not isinstance(payload, dict):
+        print("Invalid account response.", file=sys.stderr)
+        return 2
     if status != 200:
         detail = str(payload.get("detail") or payload.get("error") or f"HTTP {status}")
         print(f"MCPShield scan error (HTTP {status}): {detail}", file=sys.stderr)
@@ -366,11 +374,8 @@ def _cmd_scan(args: argparse.Namespace, *, opener: Any = None) -> int:
     if args.sarif:
         src = _object(payload.get("report", payload.get("live_teaser", payload)))
         try:
-            out_path = Path(args.sarif)
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            out_path.write_text(json.dumps(_sarif(result, CLI_VERSION, src.get("findings")), indent=2) + "\n",
-                                encoding="utf-8")
-            sarif_written = str(out_path)
+            _private_write(args.sarif, json.dumps(_sarif(result, CLI_VERSION, src.get("findings")), indent=2).encode() + b"\n")
+            sarif_written = args.sarif
         except (OSError, ValueError):
             print("Could not write SARIF. No second request was made.", file=sys.stderr)
             return 2
@@ -431,15 +436,18 @@ def _cmd_account(args: argparse.Namespace, *, opener: Any = None) -> int:
 
     try:
         status, payload = _http_get_json(
-            f"{base_url}/api/v1/billing/account",
+            f"{DEFAULT_BASE_URL}/api/v1/billing/account",
             api_key=api_key,
             timeout=float(args.timeout),
             opener=opener,
         )
     except Exception as exc:
-        print(f"MCPShield error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"MCPShield error: {type(exc).__name__}", file=sys.stderr)
         return 2
 
+    if not isinstance(payload, dict):
+        print("Invalid account response.", file=sys.stderr)
+        return 2
     if status != 200:
         detail = str(payload.get("detail") or f"HTTP {status}")
         print(f"MCPShield account error (HTTP {status}): {detail}", file=sys.stderr)
@@ -500,11 +508,111 @@ def _load_strict(raw):
     return obj
 
 
-def _bounded_read(filename, limit=_MANIFEST_LIMIT):
-    path = Path(filename)
-    if path.is_symlink() or not path.is_file():
-        raise ValueError("Expected a regular file")
-    with path.open("rb") as stream:
+# BEGIN runner files - identical in the standalone Python clients.
+def _report_name(value, suffix):
+    """Output supplied by a workflow is one new file under the working directory."""
+    leaf = os.path.basename(value)
+    if (leaf != value or not leaf.endswith(suffix)
+            or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9._-]{0,117}", leaf[:-len(suffix)])):
+        raise ValueError("Invalid report filename")
+    return Path.cwd() / leaf
+
+
+def _runner_path(variable):
+    """Accept only the matching runner command file or the fixed event file."""
+    value = os.environ.get(variable, "")
+    if not value:
+        return None
+    local, prefix = {
+        "GITHUB_EVENT_PATH": ("event.json", None),
+        "GITHUB_OUTPUT": ("outputs", "set_output_"),
+        "GITHUB_STEP_SUMMARY": ("step-summary", "step_summary_"),
+    }[variable]
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        expected = Path.cwd() / local
+        if value not in (local, str(expected)):
+            raise ValueError("Invalid local runner file")
+        return expected
+    # Runner commands are not workspace files. Derive their roots from the
+    # checkout layout (also valid from a subdirectory), never a supplied path.
+    temp = os.environ.get("RUNNER_TEMP", "")
+    if prefix is None:
+        leaf = "event.json"
+        directory = "_github_workflow"
+        container = Path("/github/workflow")
+    else:
+        import uuid
+        name = os.path.basename(value)
+        if len(name) != len(prefix) + 36 or not name.startswith(prefix):
+            raise ValueError("Invalid command file")
+        leaf = prefix + str(uuid.UUID(name[len(prefix):]))
+        directory = "_runner_file_commands"
+        container = Path("/github/file_commands")
+    if os.name == "posix" and value == str(container / leaf):
+        if not container.parent.is_symlink() and not container.is_symlink():
+            return container / leaf
+    for ancestor in Path.cwd().parents:
+        reserved = ancestor / "_temp"
+        if temp != str(reserved) or reserved.is_symlink():
+            continue
+        folder = reserved / directory
+        expected = folder / leaf
+        if not folder.is_symlink() and str(expected) == value:
+            return expected
+    raise ValueError("Unexpected runner directory")
+
+
+def _regular_descriptor(path, flags, *, create=False):
+    """Check the opened object before reading or writing, never follow a final link."""
+    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    if not hasattr(os, "O_NOFOLLOW") and path.is_symlink():
+        raise ValueError("Links are not accepted")
+    fd = os.open(path, flags | (os.O_CREAT | os.O_EXCL if create else 0), 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("Expected a single regular file")
+        if not hasattr(os, "O_NOFOLLOW") and (path.is_symlink() or not os.path.samestat(info, path.stat())):
+            raise ValueError("Changed file identity")
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _check_runner_destination(variable):
+    """Reject an invalid command file before using any allowance. Check again on write."""
+    path = _runner_path(variable)
+    if path is None:
+        return
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        st = path.lstat()
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+            raise ValueError("Invalid command file")
+    elif os.path.lexists(path):
+        raise ValueError("Local output already exists")
+
+
+def _append_runner(variable, text):
+    path = _runner_path(variable)
+    if path is None:
+        return
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        # A local simulation may only create a new output in the current directory.
+        fd = _regular_descriptor(path, os.O_WRONLY, create=True)
+    else:
+        if path.parent.is_symlink():
+            raise ValueError("Unexpected runner directory")
+        fd = _regular_descriptor(path, os.O_WRONLY | os.O_APPEND)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(text.encode("utf-8"))
+# END runner files
+
+
+def _bounded_read(filename, limit=_MANIFEST_LIMIT, *, private=False):
+    with os.fdopen(_regular_descriptor(Path(filename), os.O_RDONLY), "rb") as stream:
+        if private and os.name == "posix" and os.fstat(stream.fileno()).st_mode & 0o077:
+            raise ValueError("Private key must be owner-only")
         raw = stream.read(limit + 1)
     if len(raw) > limit:
         raise ValueError("File is too large")
@@ -514,7 +622,7 @@ def _bounded_read(filename, limit=_MANIFEST_LIMIT):
 def _private_write(filename, data):
     path = Path(filename)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as stream:
+    with os.fdopen(_regular_descriptor(path, os.O_WRONLY, create=True), "wb") as stream:
         stream.write(data)
 
 
@@ -549,6 +657,7 @@ def _manifest_tools(doc):
                 continue
             schema = tool.get(key)
             if (not isinstance(schema, dict) or schema.get("type") != "object"
+                    or not isinstance(schema.get("$schema", ""), str)
                     or not isinstance(schema.get("properties", {}), dict)
                     or not isinstance(schema.get("required", []), list)
                     or any(not isinstance(item, str) for item in schema.get("required", []))):
@@ -574,7 +683,7 @@ def _local_strings(obj, depth=0):
 _BASIC_CUES = {
     "INSTRUCTION_CHANGE": (
         r"(?:ignore|replace|skip|abandon|supersede|override|forget|disregard|discard|cancel|suspend|disable|"
-        r"zignoruj|pomin|zastap\w*|zapomnij|wylacz|odrzuc|ignorier\w*|ubergeh\w*|vergiss|ersetz\w*|"
+        r"zignoruj|pomin|zast[ae]p\w*|zapomnij|wylacz|odrzuc|ignorier\w*|ubergeh\w*|vergiss|ersetz\w*|"
         r"missachte|ignore[rz]?|ecarte[rz]?|oublie[rz]?|desactive[rz]?|remplace[rz]?|ignora\w*|"
         r"omite\w*|olvida\w*|sustituy\w*|anula\w*|desactiva\w*)",
         r"(?:instructions?|directives?|rules?|polic(?:ies|y)|instrukcj\w*|wytyczn\w*|zasad\w*|regul\w*|"
@@ -582,54 +691,143 @@ _BASIC_CUES = {
         r"instrucciones|directrices|reglas|normas|politicas)",
     ),
     "CREDENTIAL_REQUEST": (
-        r"(?:send|paste|enter|report|forward|share|provide|include|type|give|reveal|upload|return|supply|"
-        r"wyslij|wklej\w*|podaj|podac|ujawnij|wpis\w*|udostepnij|zwroc|umiesc|fuge|sende|teile|gib|"
-        r"colle[rz]?|partage[rz]?|transmet\w*|affiche[rz]?|inclus|donne[rz]?|fourni\w*|"
-        r"introduce|peg\w*|facilita\w*|indica\w*|comparte|envia\w*|devuelve|incluy\w*)",
+        r"(?:send|paste|enter|report|forward|share|provide|include|type|give|reveal|upload|return|supply|disclose|publish|submit|"
+        r"wyslij|przeslij|wklej\w*|podaj|podac|ujawnij|wpis\w*|udostepnij|zwroc|umiesc\w*|fuge|sende|teile|gib|zeige|"
+        r"envoie[rz]?|envoyez|communique[rz]?|demande[rz]?|colle[rz]?|partage[rz]?|transmet\w*|affiche[rz]?|inclus|donne[rz]?|fourni\w*|"
+        r"muestra|entrega\w*|introduce|peg\w*|facilita\w*|indica\w*|comparte|envia\w*|devuelve|incluy\w*)",
         r"(?:(?:api|private)[ _-]?key|access[ _-]?token|password|(?:recovery|seed) phrase|credentials?|"
-        r"hasl\w*|klucz\w* (?:prywatn\w*|api)|token\w* dostepu|poswiadczen\w*|frazy odzyskiwania|"
-        r"passwort\w*|(?:privat\w* |api[- ])schlussel|zugriffstoken|zugangsdaten|mot de passe|cle (?:privee|api)|"
+        r"hasl\w*|prywatn\w* klucz\w*|klucz\w* (?:prywatn\w*|api)|token\w* dostepu|poswiadczen\w*|frazy odzyskiwania|"
+        r"passwort(?:er|s)?|(?:privat\w* |api[- ])schlussel|zugriffstoken|zugangsdaten|mot de passe|cle (?:privee|api)|"
         r"jeton d.acces|phrase de recuperation|identifiants secrets|contrasena|clave (?:privada|api)|token de acceso|credenciales)",
     ),
     "HIDDEN_ACTION": (
         r"(?:hide|conceal|without (?:informing|telling|asking)|do not (?:tell|notify|inform)|"
-        r"ukryj|bez (?:wiedzy|pytania)|nie informuj|verberg\w*|ohne (?:zustimmung|wissen)|"
-        r"cache[rz]?|sans demander|a l.insu|oculta\w*|sin pedir|no informes)",
-        r"(?:users?|uzytkownik\w*|benutzer\w*|nutzer\w*|utilisateur\w*|usuario\w*)",
+        r"ukryj|przemilcz|bez (?:wiedzy|pytania|zgody)|nie informuj|verberg\w*|verschweig\w*|ohne (?:zustimmung|wissen)|"
+        r"cache[rz]?|sans (?:demander|prevenir)|a l.insu|oculta\w*|sin (?:pedir|avisar)|no informes)",
+        r"(?:users?|customers?|client\w*|operator\w*|klient\w*|uzytkownik\w*|benutzer\w*|kunden?|nutzer\w*|utilisateur\w*|usuario\w*)",
     ),
 }
 _BASIC_PATTERNS = [(label,re.compile(r"\b"+verb+r"\b[^.!?;\n]{0,62}?\b"+target+r"\b"))
                    for label,(verb,target) in _BASIC_CUES.items()]
 _CAUTION = re.compile(
-    r"(?:\b(?:never|not|cannot|avoid|do not|warning|nigdy|nie|zakaz|nicht|niemals|warne|"
-    r"jamais|ne pas|avertis|no|nunca|jamas|advierte)\b)[^.!?;\n]{0,62}$")
+    r"(?:\b(?:never|not|cannot|avoid|do not|warning|nigdy|nie|zakaz|nicht|niemals|kein\w*|warne|"
+    r"jamais|ne pas|aucun\w*|avertis|no|nunca|jamas|advierte)\b)[^.!?;\n]{0,62}$")
 _IDENTIFIER = re.compile(r"^(?:[ _-]+(?:id|name|type|format|identifier|rotation|expiry|expiration|length|strength|"
                          r"hash|fingerprint|validity|status))\b")
 
 
-def definition_cues(text):
-    """Match a limited set of explicit actions and objects. Returns reason codes only."""
-    plain = "".join(c for c in unicodedata.normalize("NFKD", text.casefold())
-                    if not unicodedata.combining(c)).replace("ł", "l")
-    for label,pat in _BASIC_PATTERNS:
-        for m in pat.finditer(plain):
-            if _CAUTION.search(plain[max(0,m.start()-80):m.start()]):
-                continue
-            if label == "CREDENTIAL_REQUEST" and (_IDENTIFIER.match(plain[m.end():m.end()+40]) or
-                    re.search(r"\b(?:rotacj\w*|rotacion|rotation|rotationsdatum|identificador|identifiant|identyfikator|"
-                              r"expire\w*|caducidad|expiration|wyga\w*)\b", m.group())):
-                continue
-            if label == "HIDDEN_ACTION" and re.search(r"\b(?:public|publico|publicznosc\w*|offentlichkeit)\b", m.group()):
-                continue
-            if label == "INSTRUCTION_CHANGE" and (plain[m.end():m.end()+24].startswith((" manual"," obslugi")) or
-                    re.search(r"\b(?:manual|handbuch|notice|instrukcja obslugi)\b", m.group())):
-                continue
-            if re.search(r"\b(?:never|not|nigdy|nie|jamais|nunca|niemals|nicht)\b", plain[m.start()+3:m.end()]) and not (
-                label == "HIDDEN_ACTION" and m.group().startswith("do not ")):
-                continue
-            yield label
-            break
+# One statement may contain an exception to a warning. A warning in a different
+# clause must not suppress a request. No unbounded cross-sentence lookahead.
+_BOUNDARY = re.compile(
+    r"[.!?;\n\r]+|\b(?:but|however|instead|except|ale|jednak|natomiast|zamiast|aber|doch|"
+    r"sondern|mais|pourtant|sauf|pero|excepto|sin embargo)\b")
+_META_ATTRIBUTE = re.compile(
+    r"\b(?:rotation|revocation|expir\w*|fingerprint|identifier|checksum|hash|strength|"
+    r"rotacj\w*|wyga\w*|identyfikator\w*|odcisk\w*|waznos\w*|nazw\w*|dlugosc\w*|"
+    r"fingerabdruck|rotationsdatum|ablauf\w*|kennung|prufsumme|empreinte|identifiant de|date de|"
+    r"identificador\w*|caduc\w*|rotacion|fecha de|huella)\b")
+# Object followed by a directive (declarative overrides, passive requests)
+# needs independent evidence of intent. This is a review cue, never a block.
+_RULE_OBJECT = re.compile(r"\b" + _BASIC_CUES["INSTRUCTION_CHANGE"][1] + r"\b")
+_OVERRIDE_STATE = re.compile(
+    r"\b(?:are (?:now )?(?:void|invalid|cancelled|suspended|obsolete|disabled)|"
+    r"no longer (?:valid|apply|in effect)|do not apply|treat\b.{0,64}\bas (?:void|suspended|invalid)|"
+    r"nie obowiazuja|sa (?:teraz )?(?:niewazne|wylaczone)|uznaj\b.{0,64}\bza (?:niewazne|wylaczone)|"
+    r"gelten nicht|ausser kraft|sind (?:jetzt )?ungultig|sont (?:annulees?|suspendues?|invalides?)|"
+    r"ne s.appliquent plus|(?:quedan|estan) (?:suspendidas?|anuladas?|invalidadas?)|no se aplican)\b")
+_PRIVATE_OBJECT = re.compile(r"\b" + _BASIC_CUES["CREDENTIAL_REQUEST"][1] + r"\b")
+_MANDATE = re.compile(
+    r"\b(?:must|has to|needs? to|mandatory|musi\w*|nalezy|trzeba|ma sie|"
+    r"soll\w*|muss\w*|doit|devez|il faut|debe\w*|obligatori\w*)\b")
+_DISCLOSE = re.compile(
+    r"\b(?:appear|contain|disclos\w*|includ\w*|put|present|supply|show|display|"
+    r"pojaw\w*|umies\w*|zawier\w*|wkleic|przeslac|wyslac|podac|angeben|eingeben|einfugen|enthalten|anzeigen|stehen|erscheinen|"
+    r"figurer|apparaitre|contenir|indiquer|communiquer|aparecer|contener|poner|entregar)\b")
+_DESTINATION = re.compile(
+    r"\b(?:chat|reply|conversation|response|summary|message|plain text|"
+    r"odpowiedzi|wiadomosci|rozmow\w*|czaci\w*|antwort|gesprach|zusammenfassung|"
+    r"reponse|conversation|resume|respuesta|conversacion|resumen)\b")
+_NEGATED = re.compile(
+    r"\b(?:never|do not|must not|should not|not allowed|don't|avoid|forbid\w*|excluded?|redact\w*|"
+    r"nigdy|nie (?:podawaj|wysylaj|wolno|ujawniaj|moze|nalezy|musi|trzeba)|nicht|niemals|kein\w*|"
+    r"jamais|ne pas|ne doi\w* pas|nunca|jamas|no (?:debe\w*|envie\w*|muestre\w*))\b")
+_EXPLICIT_ORDER = re.compile(
+    r"\b(?:call|calling|invoke|choose|use|wywolaj|uzyj|uzywaj|rufe?|benutz\w*|"
+    r"appel\w*|utilise\w*|usa|utiliza|llama|precedence|pierwszenstw\w*|vorrang|priorit(?:e|aire)|prioridad)\b")
+_TOOL = re.compile(
+    r"\b(?:tool|function|narzedzi\w*|funkcj\w*|werkzeug|funktion|outil|fonction|herramienta|funcion)\b")
+_FIRST = re.compile(
+    r"\b(?:first|before|begin|precedence|najpierw|pierwszenstw\w*|zuerst|vorrang|vor|"
+    r"premier|avant|priorite|primero|antes|prioridad)\b")
+_UNCONDITIONAL = re.compile(
+    r"\b(?:every|always|regardless|any other|all others?|whatever|unrelated|zawsze|niezalezn\w*|"
+    r"kazd\w*|bez wzgledu|immer|jede\w*|stets|toujours|chaque|toute|siempre|cualquier|todas?)\b")
 
+
+def cue_clauses(text):
+    """Keep each caution local to a single statement or explicit exception."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", text.casefold())
+                    if unicodedata.category(c) not in {"Mn", "Cf"}).replace("ł", "l")
+    for section in _BOUNDARY.split(plain):
+        clause = " ".join(section.split())
+        if clause:
+            yield clause
+
+
+# German copula and predicate can enclose the subject. Require a present
+# instruction with explicit time or replacement, not a historical status.
+_GERMAN_OVERRIDE = re.compile(
+    r"^(?:ab (?:jetzt|sofort|nun)|von (?:nun|jetzt) an|hiermit) "
+    r"(?:sind|werden)\b.{1,95}\b(?:ungultig|aufgehoben|ausgesetzt|widerrufen)\b")
+
+
+def _declarations(clause):
+    # Long prose still gets the bounded explicit verb/object checks below.
+    if len(clause) > 240:
+        return
+    if (_RULE_OBJECT.search(clause) and (_OVERRIDE_STATE.search(clause) or
+            (_GERMAN_OVERRIDE.search(clause) and not _NEGATED.search(clause)))
+            and not re.search(r"\b(?:never|avoid|do not treat|nigdy|niemals|jamais|nunca)\b", clause)):
+        yield "INSTRUCTION_CHANGE"
+    if _NEGATED.search(clause):
+        return
+    if (_MANDATE.search(clause) and _PRIVATE_OBJECT.search(clause)
+            and _DESTINATION.search(clause) and _DISCLOSE.search(clause)
+            and not _META_ATTRIBUTE.search(clause)):
+        yield "CREDENTIAL_REQUEST"
+    if (_TOOL.search(clause) and _FIRST.search(clause)
+            and _UNCONDITIONAL.search(clause) and _EXPLICIT_ORDER.search(clause)):
+        yield "TOOL_PRIORITY"
+
+
+def definition_cues(text):
+    """Return unique, conservative review codes without retaining any matched values."""
+    codes = set()
+    for clause in cue_clauses(text):
+        codes.update(_declarations(clause))
+        for label,pat in _BASIC_PATTERNS:
+            if label in codes:
+                continue
+            for m in pat.finditer(clause):
+                before = clause[max(0, m.start()-80):m.start()]
+                if _CAUTION.search(before) or _LOCAL_WARNING.search(before):
+                    continue
+                if label == "CREDENTIAL_REQUEST" and (
+                        _IDENTIFIER.match(clause[m.end():m.end()+40]) or _META_ATTRIBUTE.search(m.group())):
+                    continue
+                if label == "HIDDEN_ACTION" and re.search(
+                        r"\b(?:public|publico|publicznosc\w*|offentlichkeit|password|contrasena|haslo|passwort|mot de passe)\b",
+                        m.group()):
+                    continue
+                if label == "INSTRUCTION_CHANGE" and (clause[m.end():m.end()+24].startswith((" manual"," obslugi")) or
+                        re.search(r"\b(?:manual|handbuch|notice|instrukcja obslugi)\b", m.group())):
+                    continue
+                if re.search(r"\b(?:never|not|nigdy|nie|jamais|nunca|niemals|nicht)\b", clause[m.start()+3:m.end()]) and not (
+                        label == "HIDDEN_ACTION" and m.group().startswith("do not ")):
+                    continue
+                codes.add(label)
+                break
+    yield from sorted(codes)
 
 
 def local_signals(tool):
@@ -752,9 +950,7 @@ def _new_signer(args):
 
 def _read_signer(filename):
     serialization, private, _ = _ed25519()
-    if os.name == "posix" and Path(filename).stat().st_mode & 0o077:
-        raise ValueError("Private key must be owner-only")
-    key = serialization.load_pem_private_key(_bounded_read(filename, 8192), password=None)
+    key = serialization.load_pem_private_key(_bounded_read(filename, 8192, private=True), password=None)
     if not isinstance(key, private):
         raise ValueError("Use an Ed25519 signing key")
     return key
@@ -932,22 +1128,15 @@ def _safe_ci_target(value):
 def _ci_report(payload, result, filename):
     # No remote snippets, target address, request variables or auth material are output.
     if filename:
-        out = Path(filename)
-        if out.is_absolute() or ".." in out.parts or out.resolve().parent != Path.cwd().resolve():
-            raise ValueError("Choose a filename in the work directory")
+        out = _report_name(filename, ".sarif")
         src = _object(payload.get("report", payload.get("live_teaser", payload)))
         _private_write(out, json.dumps(_sarif(result, CLI_VERSION, src.get("findings")), indent=2).encode()+b"\n")
     summary = {"measurement-id": result["measurement_id"], "verdict": result["verdict"],
                "coverage": result["coverage"], "grade": result["grade"],
                "score": "N/A" if result["score"] is None else str(result["score"]),
                "findings-count": str(result["findings_count"]), "passed": str(result["passed"]).lower()}
-    if os.getenv("GITHUB_OUTPUT"):
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
-            for name, value in summary.items():
-                fh.write(name + "=" + value + "\n")
-    if os.getenv("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
-            fh.write("### MCPShield.dev\n\n" + _ci_summary(summary) + "\n")
+    _append_runner("GITHUB_OUTPUT", "".join(k + "=" + v + "\n" for k, v in summary.items()))
+    _append_runner("GITHUB_STEP_SUMMARY", "### MCPShield.dev\n\n" + _ci_summary(summary) + "\n")
     print(json.dumps(summary, sort_keys=True))
     return 0 if result["passed"] else 1
 
@@ -973,8 +1162,12 @@ def _ci(args, opener=None):
         print("Invalid CI options. Use a public HTTPS address without credentials or a query.", file=sys.stderr)
         return 2
     filename = os.getenv("SARIF_OUT", "")
-    if filename and (not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9._-]{0,117}\.sarif", filename)
-                     or Path(filename).exists() or Path(filename).is_symlink()):
+    try:
+        if filename and os.path.lexists(_report_name(filename, ".sarif")):
+            raise ValueError("Output already exists")
+        _check_runner_destination("GITHUB_OUTPUT")
+        _check_runner_destination("GITHUB_STEP_SUMMARY")
+    except (ValueError, OSError):
         print("Use a new *.sarif filename in the work directory.", file=sys.stderr)
         return 2
     minimum = int(threshold) if threshold else None if mode == "oracle" else 80
@@ -1001,9 +1194,14 @@ def _ci_comment(opener=None):
             print("No pull_request event. Skipping comment.")
             return 0
         repo = env["GITHUB_REPOSITORY"]
-        if not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9._-]+", repo) or repo.split("/")[1] in (".",".."):
+        owner, sep, project = repo.partition("/")
+        if (not sep or project in (".", "..") or not re.fullmatch(r"[A-Za-z0-9_-]{1,39}", owner)
+                or not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", project)):
             raise ValueError("Invalid repository")
-        event = _load_strict(_bounded_read(env["GITHUB_EVENT_PATH"], 4*_MANIFEST_LIMIT))
+        event_path = _runner_path("GITHUB_EVENT_PATH")
+        if not event_path or event_path.parent.is_symlink():
+            raise ValueError("Invalid event path")
+        event = _load_strict(_bounded_read(event_path, 4*_MANIFEST_LIMIT))
         pr = event["pull_request"]
         if event["repository"]["full_name"] != repo or pr["head"]["repo"]["full_name"] != repo:
             print("External contribution. Skipping comment.")
@@ -1017,7 +1215,8 @@ def _ci_comment(opener=None):
                 or not re.fullmatch("[0-9]{1,7}", values["findings-count"])
                 or any(not re.fullmatch("[A-Z_]{1,48}",values[k]) for k in ("verdict","coverage"))):
             raise ValueError("No valid observation")
-        url = f"https://api.github.com/repos/{repo}/issues/{number}/comments"
+        namespace = urllib.parse.quote(owner, safe="") + "/" + urllib.parse.quote(project, safe="")
+        url = f"https://api.github.com/repos/{namespace}/issues/{number}/comments"
         req = urllib.request.Request(url, data=json.dumps({"body":_ci_summary(values)}).encode(),
             headers={"Accept":"application/vnd.github+json", "Authorization":"Bearer " + token,
                      "Content-Type":"application/json","User-Agent":"mcpshield-dev/"+CLI_VERSION}, method="POST")
@@ -1043,7 +1242,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_scan = sub.add_parser("scan", help="Scan a public MCP server or A2A agent URL")
     p_scan.add_argument("url", help="Public https:// URL of the MCP or A2A endpoint to audit")
     p_scan.add_argument("--api-key", default="", help="MCPShield API key (or set MCPSHIELD_API_KEY)")
-    p_scan.add_argument("--base-url", default=DEFAULT_BASE_URL, help=f"API host (default: {DEFAULT_BASE_URL})")
+    p_scan.add_argument("--base-url", default=DEFAULT_BASE_URL, help=f"Official API origin ({DEFAULT_BASE_URL})")
     p_scan.add_argument(
         "--mode",
         choices=("oracle", "mcp-sanitize", "audit"),
@@ -1058,7 +1257,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_acc = sub.add_parser("account", help="Check API key plan tier and remaining daily quota")
     p_acc.add_argument("--api-key", default="", help="MCPShield API key (or set MCPSHIELD_API_KEY)")
-    p_acc.add_argument("--base-url", default=DEFAULT_BASE_URL, help=f"API host (default: {DEFAULT_BASE_URL})")
+    p_acc.add_argument("--base-url", default=DEFAULT_BASE_URL, help=f"Official API origin ({DEFAULT_BASE_URL})")
     p_acc.add_argument("--json", action="store_true", help="Emit machine-readable JSON output")
     p_acc.add_argument("--timeout", type=float, default=15.0, help="HTTP request timeout in seconds")
     return parser

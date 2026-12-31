@@ -5,7 +5,7 @@
 
 import { randomBytes } from "node:crypto";
 
-export const VERSION = "1.4.21";
+export const VERSION = "1.4.22";
 export const DEFAULT_BASE_URL = "https://mcpshield.dev";
 
 const object = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -133,6 +133,11 @@ export function asSarif(result) {
 
 
 
+function requireOfficialOrigin(value) {
+  if (value !== undefined && value !== DEFAULT_BASE_URL && value !== DEFAULT_BASE_URL + "/")
+    throw new Error("Use https://mcpshield.dev as the MCPShield API origin");
+}
+
 /**
  * Scan a public MCP server or A2A agent URL via the MCPShield API.
  * @param {string} targetUrl Public https:// URL to scan.
@@ -144,14 +149,13 @@ export async function scanEndpoint(targetUrl, options = {}) {
   if (!endpointKey(cleanUrl)) {
     throw new Error("Use a public HTTP(S) URL without credentials, query or fragment.");
   }
-  const baseUrl = String(options.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
+  requireOfficialOrigin(options.baseUrl);
   const apiKey = String(options.apiKey ?? process.env.MCPSHIELD_API_KEY ?? "").trim();
   const mode = options.mode || "oracle";
   const minScore = options.minScore;
   if (!["mcp-sanitize","oracle","audit"].includes(mode) || (minScore !== undefined && (!Number.isInteger(minScore) || minScore < 0 || minScore > 100)))
     throw new Error("Invalid mode or threshold (expected an integer from 0 to 100)");
   const usePreview = Boolean(options.preview) || !apiKey;
-  if (!usePreview && baseUrl !== DEFAULT_BASE_URL) throw new Error("API keys require https://mcpshield.dev");
 
   const endpoint =
     mode === "mcp-sanitize"
@@ -171,7 +175,7 @@ export async function scanEndpoint(targetUrl, options = {}) {
     headers.Authorization = `Bearer ${apiKey}`;
   }
 
-  const resp = await fetch(`${baseUrl}${endpoint}?${params.toString()}`, { headers, redirect: "error", signal: AbortSignal.timeout(25000) });
+  const resp = await fetch(`${DEFAULT_BASE_URL}${endpoint}?${params.toString()}`, { headers, redirect: "error", signal: AbortSignal.timeout(25000) });
   const text = await resp.text();
   let payload = {};
   try {
@@ -200,13 +204,13 @@ export async function scanEndpoint(targetUrl, options = {}) {
  * @returns {Promise<import('./index.d.ts').AccountStatus>}
  */
 export async function getAccountStatus(options = {}) {
-  const baseUrl = String(options.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
+  requireOfficialOrigin(options.baseUrl);
   const apiKey = String(options.apiKey ?? process.env.MCPSHIELD_API_KEY ?? "").trim();
-  if (baseUrl !== DEFAULT_BASE_URL) throw new Error("Account queries require https://mcpshield.dev");
   if (!apiKey) {
     throw new Error("apiKey or MCPSHIELD_API_KEY is required");
   }
-  const resp = await fetch(`${baseUrl}/api/v1/billing/account`, {
+  const resp = await fetch(`${DEFAULT_BASE_URL}/api/v1/billing/account`, {
+    redirect: "error", signal: AbortSignal.timeout(25000),
     headers: {
       Accept: "application/json",
       Authorization: `Bearer ${apiKey}`,

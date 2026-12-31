@@ -70,7 +70,7 @@ runs:
       shell: bash
       run: |
         cd "$GITHUB_ACTION_PATH"
-        echo 'd8c52a9a1108471d5156e84de81562c92e0be80eb09d75886c5ecb7b18a8dbd0  cli.py' | sha256sum --check
+        echo 'b2544e8a36a6e86a948249f14c9ff086d5c893f8c20bd83b0e78bbd9e5bc7a9e  cli.py' | sha256sum --check
     - name: Run policy once
       id: gate
       shell: bash

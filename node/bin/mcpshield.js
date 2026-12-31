@@ -55,7 +55,9 @@ function parseArgs(argv) {
     rest.push(a);
   }
   if (rest.length > (rest[0] === "account" ? 1 : 2)) throw new Error("Unexpected positional arguments");
-  opts.command = rest[0] || "";
+  if (rest[0] === "account") opts.command = "account";
+  else if (rest[0] === "scan") opts.command = "scan";
+  else throw new Error("Choose scan or account");
   opts.url = rest[1] || "";
   return opts;
 }
@@ -65,15 +67,11 @@ async function main() {
   if (opts.version) { console.log(`mcpshield ${VERSION}`); process.exit(0); }
   if (opts.help || !opts.command) { printHelp(); process.exit(opts.help ? 0 : 2); }
 
-  const base = opts.baseUrl.replace(/\/+$/, "");
-
   if (opts.command === "account") {
-    if (!opts.apiKey.trim()) {
-      console.error("MCPShield error: pass --api-key or set MCPSHIELD_API_KEY.");
-      console.error(upgradeBanner(base));
-      process.exit(2);
-    }
-    const body = await getAccountStatus({apiKey: opts.apiKey, baseUrl: base});
+    if (opts.preview || opts.sarif || opts.minScore !== undefined)
+      throw new Error("Scan options do not apply to account requests");
+    // The account API validates the key and service origin on every call.
+    const body = await getAccountStatus({apiKey: opts.apiKey, baseUrl: opts.baseUrl});
     if (opts.json) console.log(JSON.stringify(body, null, 2));
     else {
       console.log(`MCPShield Account (${body.key_prefix || "mcps_..."})`);
@@ -89,12 +87,17 @@ async function main() {
   }
 
   const usePreview = opts.preview || !opts.apiKey.trim();
-  const result = await scanEndpoint(opts.url, {...opts, baseUrl: base});
+  if (opts.sarif) {
+    if (path.basename(opts.sarif) !== opts.sarif || !/^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,117}\.sarif$/.test(opts.sarif))
+      throw new Error("Choose a new .sarif filename in the working directory");
+    if (fs.lstatSync(opts.sarif, {throwIfNoEntry: false})) throw new Error("Choose a new report filename");
+  }
+  const result = await scanEndpoint(opts.url, opts);
   const {ok:passed, trustScore:score, grade, verdict, findingsCount, receipt, coverage, measurementId, mode} = result;
   let sarifWritten = null;
   if (opts.sarif) {
-    fs.mkdirSync(path.dirname(path.resolve(opts.sarif)), {recursive:true});
-    fs.writeFileSync(opts.sarif, JSON.stringify(asSarif(result), null, 2) + "\n", "utf8");
+    fs.writeFileSync(opts.sarif, JSON.stringify(asSarif(result), null, 2) + "\n",
+      {encoding: "utf8", mode: 0o600, flag: "wx"});
     sarifWritten = opts.sarif;
   }
   if (opts.json) {
@@ -111,7 +114,7 @@ async function main() {
       console.log(`  Quota    : ${receipt.remaining_scope==="key_upper_bound" ? "up to " : ""}${receipt.remaining_calls_today} remaining today (plan: ${receipt.tier || "api"})`);
     }
     if (sarifWritten) console.log(`  SARIF    : ${sarifWritten}`);
-    if (usePreview) console.log(upgradeBanner(base, "Preview requested. No API key sent."));
+    if (usePreview) console.log(upgradeBanner(DEFAULT_BASE_URL, "Preview requested. No API key sent."));
   }
   process.exit(passed ? 0 : 1);
 }

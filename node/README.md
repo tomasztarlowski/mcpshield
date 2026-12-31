@@ -3,10 +3,10 @@
 Inspect public MCP tool definitions and A2A metadata. The CLI and ESM SDK use built-in Node.js APIs. Requires Node.js 18 or later.
 
 ```sh
-npx --yes --package=mcpshield-dev@1.4.21 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview --json --sarif report.sarif
+npx --yes --package=mcpshield-dev@1.4.22 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview --json --sarif report.sarif
 ```
 
-For an application, install with `npm install --ignore-scripts --save-exact mcpshield-dev@1.4.21`. TypeScript declarations are included.
+For an application, install with `npm install --ignore-scripts --save-exact mcpshield-dev@1.4.22`. TypeScript declarations are included.
 
 ```js
 import { scanEndpoint, asSarif } from "mcpshield-dev";

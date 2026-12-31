@@ -8,7 +8,7 @@ export interface ScanOptions {
   /** MCPShield API key (`mcps_...`). Defaults to `process.env.MCPSHIELD_API_KEY`. */
   apiKey?: string;
   /** Custom API base URL. Defaults to `https://mcpshield.dev`. */
-  baseUrl?: string;
+  baseUrl?: "https://mcpshield.dev" | "https://mcpshield.dev/";
   /** Scan engine mode. Defaults to `"oracle"`. */
   mode?: ScanMode;
   /** Minimum passing score (0-100, default 75 for scored modes). Omit for Oracle policy. */
@@ -67,5 +67,5 @@ export declare function scanEndpoint(
 
 export declare function getAccountStatus(options?: {
   apiKey?: string;
-  baseUrl?: string;
+  baseUrl?: "https://mcpshield.dev" | "https://mcpshield.dev/";
 }): Promise<AccountStatus>;
