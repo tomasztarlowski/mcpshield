@@ -1,0 +1,45 @@
+name: Test the public MCPShield v1 action
+on:
+  push:
+    branches: [ci/verify-v1-1421-20261231-0310]
+permissions:
+  contents: read
+jobs:
+  consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run MCPShield as a consumer
+        id: gate
+        uses: tomasztarlowski/mcpshield@v1
+        with:
+          target-url: https://mcpshield.dev/mcp
+          mode: mcp-sanitize
+          min-score: "90"
+          sarif-file: mcpshield.sarif
+      - name: Check client version and all seven outputs against SARIF
+        env:
+          OBSERVATION: ${{ steps.gate.outputs.measurement-id }}
+          SCORE: ${{ steps.gate.outputs.score }}
+          GRADE: ${{ steps.gate.outputs.grade }}
+          COVERAGE: ${{ steps.gate.outputs.coverage }}
+          FINDINGS: ${{ steps.gate.outputs.findings-count }}
+          VERDICT: ${{ steps.gate.outputs.verdict }}
+          PASSED: ${{ steps.gate.outputs.passed }}
+        run: |
+          python3 -I - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          doc = json.loads(Path("mcpshield.sarif").read_text())
+          assert __debug__ and doc["version"] == "2.1.0" and len(doc["runs"]) == 1
+          p = doc["runs"][0]["properties"]
+          assert p["client_version"] == "1.4.21" and p["mode"] == "mcp-sanitize"
+          assert p["coverage"] == "COMPLETE" and p["complete"] is True and p["passed"] is True
+          assert p["min_score"] == 90 and 90 <= p["score"] <= 100
+          assert re.fullmatch("[0-9a-f]{32}", p["measurement_id"])
+          expected = dict(OBSERVATION=p["measurement_id"], SCORE=str(p["score"]), GRADE=p["grade"],
+                          COVERAGE=p["coverage"], FINDINGS=str(p["findings_count"]),
+                          VERDICT=p["verdict"], PASSED="true")
+          assert all(value and os.environ[key] == value for key, value in expected.items())
+          print("PASS - v1 consumer, version 1.4.21, 7 outputs match SARIF 2.1.0")
+          PY
