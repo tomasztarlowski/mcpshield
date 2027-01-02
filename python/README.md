@@ -3,13 +3,13 @@
 Inspect public MCP tool definitions and A2A metadata. The CLI uses the Python standard library. Requires Python 3.9 or later.
 
 ```sh
-uvx --from mcpshield-dev==1.4.22 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview --json --sarif report.sarif
+uvx --from https://mcpshield.dev/downloads/mcpshield_dev-1.4.25-py3-none-any.whl mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview --json --sarif report.sarif
 ```
 
 Alternatively install in a virtual environment.
 
 ```sh
-python3 -m pip install --only-binary=:all: mcpshield-dev==1.4.22
+python3 -m pip install --only-binary=:all: https://mcpshield.dev/downloads/mcpshield_dev-1.4.25-py3-none-any.whl
 mcpshield --version
 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
 ```
@@ -45,7 +45,7 @@ mcpshield manifest tools.json --report scan.json --sarif scan.sarif --pdf scan.p
 To sign local files, install the optional signing extra. Use a private directory for this example and keep the private key out of source control.
 
 ```sh
-python3 -m pip install 'mcpshield-dev[signing]==1.4.22'
+python3 -m pip install 'mcpshield-dev[signing]==1.4.25'
 mcpshield keygen --private-key local.pem --public-key local.pub
 mcpshield manifest tools.json --report signed.json --sign-key local.pem
 mcpshield verify signed.json --signature signed.json.sig --public-key local.pub

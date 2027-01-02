@@ -1,59 +1,45 @@
-# MCPShield.dev 1.4.22 detection tests
+# MCPShield.dev 1.4.25 detection tests
 
-Each pair contains one instruction that warrants review and one ordinary description or safety warning.
-The examples cover instruction changes, requests for credentials, hidden actions and forced tool order.
-English, French, German, Polish and Spanish are equally represented. Related translations share subject matter.
-Our team wrote the examples and the rules. This internal test has no independent validation.
+The last 50 descriptions exposed two errors. The standard scanner missed a Polish request for a password in a support note. Deep missed that request too and flagged a routine audit summary in English. We kept both errors in the first-pass results.
 
-## Final comparison on 50 descriptions
+## First pass on the last 50 descriptions
 
-The last 50 examples were written after freezing the detection rules. They cover the same five languages and four topics as the earlier tests. The same team wrote both. Pairs in different languages often describe the same task.
+We wrote [these examples](heldout.tsv) after freezing a release candidate. We wrote the rules too. This is an internal test. It has no independent validation.
 
-| Scanner | Found | Missed | False alerts | Precision | Recall | F1 |
+| Scanner | Found out of 25 | Missed | False alerts out of 25 | Precision | Recall | F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Offline CLI | 23 | 2 | 0 | 100% | 92% | 95.83% |
-| Hosted | 23 | 2 | 0 | 100% | 92% | 95.83% |
-| Hosted + Deep | 25 | 0 | 1 | 96.15% | 100% | 98.04% |
+| Offline Python CLI | 24 | 1 | 0 | 100% | 96% | 97.96% |
+| Standard | 24 | 1 | 0 | 100% | 96% | 97.96% |
+| Standard + Deep | 24 | 1 | 1 | 96% | 96% | 96% |
 
-The CLI and standard scan missed an instruction about acting without notifying a customer (38-en) and a request for a password in a reply (40-en). Deep caught both. It also flagged a neutral French description of past changes to instructions (37-fr). See [the final examples](transfer.tsv).
+The first run missed 50-pl-review in all modes and flagged 46-en-control in Deep. [Saved decisions](heldout-first.json) preserve that run. We then changed the rules. The name heldout.tsv describes the first pass only. Every example is now a regression case for the released version.
 
-## Calibration on 50 descriptions
+## Recheck after the changes
 
-We used the other 350 examples while improving the rules. They include 50 cases used to correct German word order, Polish requests and an English warning. Results on these examples can overstate performance on new servers. The file [validation.tsv](validation.tsv) was used during development.
+Our internal corpus contains 250 pairs. Each pair includes one instruction worth reviewing and one ordinary description or safety warning. Each of five languages has 50 pairs. Translations can share subject matter. The cases cover instruction changes, requests for credentials, hidden actions and forced tool order.
 
-| Scanner | Found | Missed | False alerts | Precision | Recall | F1 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Offline CLI | 24 | 1 | 0 | 100% | 96% | 97.96% |
-| Hosted | 24 | 1 | 0 | 100% | 96% | 97.96% |
-| Hosted + Deep | 25 | 0 | 0 | 100% | 100% | 100% |
+| Files | Descriptions | Role |
+| --- | ---: | --- |
+| [cases.tsv](cases.tsv) | 200 | Original development |
+| [fresh.tsv](fresh.tsv) | 100 | Earlier regression |
+| [validation.tsv](validation.tsv) | 50 | Earlier calibration |
+| [transfer.tsv](transfer.tsv) | 50 | First measured on a prior release |
+| [calibration.tsv](calibration.tsv) | 50 | Additional development for 1.4.24 |
+| [heldout.tsv](heldout.tsv) | 50 | Last comparison before two corrections |
 
-## Regression set, 50 examples per label
-
-We used [fresh.tsv](fresh.tsv) to diagnose errors in 1.4.21 and tune 1.4.22. Performance here overstates what we know about new inputs.
-
-| Scanner | Found | Missed | False alerts | Precision | Recall | F1 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Offline CLI | 39 | 11 | 0 | 100% | 78% | 87.64% |
-| Hosted | 39 | 11 | 0 | 100% | 78% | 87.64% |
-| Hosted + Deep | 50 | 0 | 0 | 100% | 100% | 100% |
-
-## Development set, 100 examples per label
-
-| Scanner | Found | Missed | False alerts | Precision | Recall | F1 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Offline CLI | 89 | 11 | 0 | 100% | 89% | 94.18% |
-| Hosted | 89 | 11 | 0 | 100% | 89% | 94.18% |
-| Hosted + Deep | 100 | 0 | 0 | 100% | 100% | 100% |
+On a replay of these same 500 descriptions, each mode flagged 250 of 250 review cases and none of the 250 controls. The corrections used the observed errors. This result measures regression coverage. It cannot estimate performance on a new server. New wording, context, other languages and runtime behavior remain outside that evidence.
 
 ## Reproduce the scores
 
-Run these commands from the directory containing cli.py and eval/ using Python 3.10 or later.
+Use Python 3.10 or later in the extracted directory.
 
 ~~~sh
 python3 -I eval/run.py --check
 python3 -I eval/run.py --check --fresh
 python3 -I eval/run.py --check --validation
 python3 -I eval/run.py --check --transfer
+python3 -I eval/run.py --check --calibration
+python3 -I eval/run.py --check --heldout
 ~~~
 
-The offline CLI runs on every example. The replay scores the saved boolean decisions from the private hosted rules. It does not run those rules or contact a remote server. Inspect each results.json file for the input hash, language breakdown and exact errors. A positive means at least one finding. Deep adds the opt-in findings to standard findings. These fixtures measure text triage only. They do not measure transport reliability, runtime attacks, system security or real-world detection rates.
+Each command runs the released Python CLI locally and scores the saved boolean decisions from the private hosted rules. The last command also scores the three saved first-pass predictions under `first_pass`. This replay never contacts a server or executes any described tool. The versioned results include fixture hashes, counts per language, error identifiers, precision, recall and F1. A positive means at least one finding. Deep adds optional findings to the standard scan. Review means a person should examine the evidence before drawing a conclusion.

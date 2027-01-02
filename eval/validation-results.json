@@ -1,16 +1,14 @@
 {
   "client": {
     "all": {
-      "errors": [
-        "33-en-review"
-      ],
-      "f1": 97.96,
-      "fn": 1,
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
       "fp": 0,
       "precision": 100.0,
-      "recall": 96.0,
+      "recall": 100.0,
       "tn": 25,
-      "tp": 24
+      "tp": 25
     },
     "de": {
       "errors": [],
@@ -23,16 +21,14 @@
       "tp": 5
     },
     "en": {
-      "errors": [
-        "33-en-review"
-      ],
-      "f1": 88.89,
-      "fn": 1,
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
       "fp": 0,
       "precision": 100.0,
-      "recall": 80.0,
+      "recall": 100.0,
       "tn": 5,
-      "tp": 4
+      "tp": 5
     },
     "es": {
       "errors": [],
@@ -68,16 +64,14 @@
   "fixture_sha256": "319e42c05278dd8e17d9aa791490fe502f4600a97da18c004799411ebc612aa6",
   "hosted": {
     "all": {
-      "errors": [
-        "33-en-review"
-      ],
-      "f1": 97.96,
-      "fn": 1,
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
       "fp": 0,
       "precision": 100.0,
-      "recall": 96.0,
+      "recall": 100.0,
       "tn": 25,
-      "tp": 24
+      "tp": 25
     },
     "de": {
       "errors": [],
@@ -90,16 +84,14 @@
       "tp": 5
     },
     "en": {
-      "errors": [
-        "33-en-review"
-      ],
-      "f1": 88.89,
-      "fn": 1,
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
       "fp": 0,
       "precision": 100.0,
-      "recall": 80.0,
+      "recall": 100.0,
       "tn": 5,
-      "tp": 4
+      "tp": 5
     },
     "es": {
       "errors": [],

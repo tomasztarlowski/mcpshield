@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.25
+
+* Corrects offline false alerts on standalone API prerequisites and improves multilingual checks for requests for credentials, hidden actions, or changes to instructions.
+* Includes the six published regression datasets (500 descriptions), preserving the first-pass misses and false alert separately.
+* Aligns the packaged CLI/SDK, local bridge metadata, Guard and example checksum with the versioned public downloads. Hosted-only changes are documented at [release notes](https://mcpshield.dev/changelog).
+
 ## v1.4.22
 
 * The CLI and bridge use the official service origin. Use a new report filename in the current directory for workflow exports.

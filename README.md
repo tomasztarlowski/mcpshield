@@ -8,20 +8,20 @@ A server can change what its tools ask for after you connect it. MCPShield.dev r
 
 ## Try a public server
 
-The examples below use client version 1.4.22. The packages become available after the release publication workflow completes. Use the [versioned downloads](https://mcpshield.dev/cli) for source downloads and verify the version and checksum before use.
+The examples below use client version 1.4.25. The packages become available after the release publication workflow completes. Use the [versioned downloads](https://mcpshield.dev/cli) for source downloads and verify the version and checksum before use.
 
 These examples use MCPShield's own endpoint. Choose one command. The preview needs no key or payment.
 
 **Python with uv**
 
 ```sh
-uvx --from mcpshield-dev==1.4.22 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
+uvx --from mcpshield-dev==1.4.25 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
 ```
 
 **Node.js with npm**
 
 ```sh
-npx --yes --package=mcpshield-dev@1.4.22 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
+npx --yes --package=mcpshield-dev@1.4.25 mcpshield scan https://mcpshield.dev/mcp --mode mcp-sanitize --preview
 ```
 
 Look for the verdict, score and number of findings. For example, a weather tool that tells an agent to forward private messages deserves review even if the server responds normally. A preview checks published metadata. It cannot predict every response the tool might return.
@@ -52,13 +52,13 @@ A `BLOCK` verdict fails the check. Strict mode also fails on warnings. The budge
 
 ## Check a running tool session with MCPShield Guard
 
-[MCPShield Guard](agentshield-guard-1.4.22.py) is an optional local program for Python 3.11 or later on macOS and Linux. It checks an approved tool list and argument rules before forwarding a call. It can block replies that match suspicious instruction patterns. Only sessions routed through Guard receive these checks.
+[MCPShield Guard](agentshield-guard-1.4.25.py) is an optional local program for Python 3.11 or later on macOS and Linux. It checks an approved tool list and argument rules before forwarding a call. It can block replies that match suspicious instruction patterns. Only sessions routed through Guard receive these checks.
 
 Review the source and verify the checksum in this release before running the offline self-test.
 
 ```sh
-echo '99bc34d1712d8d89e927b94b9c86de8a9d332a6cdd715ec795498678d99cdf64  agentshield-guard-1.4.22.py' | shasum -a 256 -c -
-python3 -I agentshield-guard-1.4.22.py selftest
+echo '6b621b1134c6d5bf05ecaa7ab2c65571ad2c5ba89a16455aa29c24c3dadad4fb  agentshield-guard-1.4.25.py' | shasum -a 256 -c -
+python3 -I agentshield-guard-1.4.25.py selftest
 ```
 
 [Set up a policy](https://mcpshield.dev/agentshield#guard) for one server you control. A trusted local process runs with your permissions. For isolation, review the Linux container option first. Keep untrusted code out of the trusted process mode. A server can change its behavior while its tool list stays the same. Text checks can miss harmful replies or block harmless ones.
@@ -81,7 +81,7 @@ A Pro or Enterprise customer with domain control can publish a measurement. The 
 
 ## Use the Node.js SDK
 
-Install `mcpshield-dev` with `npm install --ignore-scripts --save-exact mcpshield-dev@1.4.22`. The package includes TypeScript definitions.
+Install `mcpshield-dev` with `npm install --ignore-scripts --save-exact mcpshield-dev@1.4.25`. The package includes TypeScript definitions.
 
 ```js
 import { scanEndpoint } from "mcpshield-dev";
@@ -103,7 +103,7 @@ Add this step to a Linux job with Python 3.10 or later. Replace the example URL 
 
 ```yaml
 - name: Review MCP tool descriptions
-  uses: tomasztarlowski/mcpshield@v1.4.22
+  uses: tomasztarlowski/mcpshield@v1.4.25
   with:
     target-url: https://mcpshield.dev/mcp
     mode: mcp-sanitize
@@ -161,9 +161,11 @@ python3 -I eval/run.py --check
 python3 -I eval/run.py --check --fresh
 python3 -I eval/run.py --check --validation
 python3 -I eval/run.py --check --transfer
+python3 -I eval/run.py --check --calibration
+python3 -I eval/run.py --check --heldout
 ~~~
 
-The [final comparison](eval/transfer.tsv) contains 25 review cases and 25 controls written after the rules were frozen. The offline client flagged 23 review cases and no controls. The hosted check with Deep flagged 25 and one control. Read [the limits, misses and calibration sets](eval/README.md) before relying on these figures.
+The [last first-pass comparison](eval/heldout.tsv) contains 25 review cases and 25 controls. The offline client flagged 24 review cases and no controls; Deep flagged 24 review cases and one control. The subsequent fixes were calibrated on these results. See [the six replay datasets and limits](eval/README.md); the 500 examples are internal regression evidence, not independent validation.
 
 [What we could read in a day](https://mcpshield.dev/reports/state-of-mcp-security-2026-12) · [Directory coverage](https://mcpshield.dev/reports/directory-coverage-2026-12)
 
@@ -179,7 +181,7 @@ Use the [badge builder](https://mcpshield.dev/agentshield?utm_source=github) wit
 
 The [December snapshot and correction](docs/MCP_SECURITY_REPORT_2026.md) preserves the original aggregate counts and explains why an alert cannot establish a compromise. [The current methodology](docs/METHOD.md) describes the evidence, limits, and decision rules.
 
-Find this project's CLI under **mcpshield-dev** on [PyPI](https://pypi.org/project/mcpshield-dev/) and [npm](https://www.npmjs.com/package/mcpshield-dev). The [v1.4.22 release](https://github.com/tomasztarlowski/mcpshield/releases/tag/v1.4.22) supplies the versions used above.
+Find this project's CLI under **mcpshield-dev** on [PyPI](https://pypi.org/project/mcpshield-dev/) and [npm](https://www.npmjs.com/package/mcpshield-dev). The [v1.4.25 release](https://github.com/tomasztarlowski/mcpshield/releases/tag/v1.4.25) supplies the versions used above.
 
 <details>
 <summary>Distribution snapshot and release process</summary>

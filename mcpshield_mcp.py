@@ -23,20 +23,19 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 DEFAULT_ENDPOINT = "https://mcpshield.dev/mcp"
-SERVER_VERSION = "1.4.22"
+SERVER_VERSION = "1.4.25"
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOLS = ("2025-03-26", "2025-06-18", PROTOCOL_VERSION)
 
 TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
   'title': 'Scan Remote MCP Server for Tool-Poisoning',
   'description': "Inspect a remote MCP server's tools/list definitions for tool-poisoning, hidden "
-                 'prompt-injection directives, credential exfiltration, Unicode steganography, and '
-                 'unsafe execution schemas. Use when auditing an external MCP server before '
-                 'connecting to it. Do NOT use for general A2A Agent Card/TLS/JWS audits (call '
-                 'audit_agent_conformance instead) or for fetching regular web pages (call '
-                 'sanitize_web_markdown instead). Returns a free detector preview. For a live scan '
-                 'use X-API-Key from https://mcpshield.dev/pricing or x402_payment ($0.008 USDC). '
-                 'The optional deep pass requires a Pro or Enterprise key.',
+                 'prompt-injection directives, credential exfiltration, Unicode steganography, and unsafe '
+                 'execution schemas. Use when auditing an external MCP server before connecting to it. Do '
+                 'NOT use for general A2A Agent Card/TLS/JWS audits (call audit_agent_conformance instead) '
+                 'or for fetching regular web pages (call sanitize_web_markdown instead). Returns a free '
+                 'detector preview. For a live scan use X-API-Key from https://mcpshield.dev/pricing or '
+                 'x402_payment ($0.008 USDC). The optional deep pass requires a Pro or Enterprise key.',
   'annotations': {'title': 'Scan Remote MCP Server for Tool-Poisoning',
                   'readOnlyHint': True,
                   'destructiveHint': False,
@@ -48,20 +47,18 @@ TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
                                          'format': 'uri',
                                          'minLength': 8,
                                          'maxLength': 1024,
-                                         'description': 'Public HTTP/HTTPS endpoint of the remote '
-                                                        'MCP server (e.g. '
-                                                        'https://example.com/mcp).'},
+                                         'description': 'Public HTTP/HTTPS endpoint of the remote MCP '
+                                                        'server (e.g. https://example.com/mcp).'},
                                  'deep': {'type': 'boolean',
                                           'default': False,
-                                          'description': 'Opt in to additional multilingual '
-                                                         'metadata checks. Requires a Pro or '
-                                                         'Enterprise API key in the HTTP header.'},
+                                          'description': 'Opt in to additional multilingual metadata '
+                                                         'checks. Requires a Pro or Enterprise API key in '
+                                                         'the HTTP header.'},
                                  'x402_payment': {'type': 'string',
                                                   'maxLength': 8192,
-                                                  'description': 'Optional Base64 x402 v2 '
-                                                                 'X-PAYMENT / PAYMENT-SIGNATURE '
-                                                                 'proof ($0.008 USDC) to execute '
-                                                                 'the live remote scan.'}},
+                                                  'description': 'Optional Base64 x402 v2 X-PAYMENT / '
+                                                                 'PAYMENT-SIGNATURE proof ($0.008 USDC) to '
+                                                                 'execute the live remote scan.'}},
                   'required': ['url']},
   'outputSchema': {'type': 'object',
                    'properties': {'mode': {'type': 'string',
@@ -101,13 +98,12 @@ TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
                    'required': ['mode']}},
  {'name': 'sanitize_web_markdown',
   'title': 'Fetch & Sanitize Web Page to Safe Markdown',
-  'description': 'Fetch a public HTTP/HTTPS web page through an SSRF-isolated firewall, convert '
-                 'HTML to clean Markdown, neutralize embedded prompt-injection directives, and '
-                 'redact PII (emails, phones, JWTs, API keys). Use when an agent needs to read '
-                 'untrusted web content safely. Do NOT use to scan MCP tool schemas (call '
-                 'scan_mcp_tool_poisoning instead) or audit A2A Agent Cards (call '
-                 'audit_agent_conformance instead). Returns a free 360-character sanitized preview '
-                 'by default, or full Markdown with x402_payment ($0.002 USDC).',
+  'description': 'Fetch a public HTTP/HTTPS web page through an SSRF-isolated firewall, convert HTML to '
+                 'clean Markdown, neutralize embedded prompt-injection directives, and redact PII (emails, '
+                 'phones, JWTs, API keys). Use when an agent needs to read untrusted web content safely. '
+                 'Do NOT use to scan MCP tool schemas (call scan_mcp_tool_poisoning instead) or audit A2A '
+                 'Agent Cards (call audit_agent_conformance instead). Returns a free 360-character '
+                 'sanitized preview by default, or full Markdown with x402_payment ($0.002 USDC).',
   'annotations': {'title': 'Fetch & Sanitize Web Page to Safe Markdown',
                   'readOnlyHint': True,
                   'destructiveHint': False,
@@ -119,26 +115,23 @@ TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
                                          'format': 'uri',
                                          'minLength': 8,
                                          'maxLength': 1024,
-                                         'description': 'Public HTTP/HTTPS web page URL to fetch '
-                                                        'and sanitize.'},
+                                         'description': 'Public HTTP/HTTPS web page URL to fetch and '
+                                                        'sanitize.'},
                                  'redact_pii': {'type': 'boolean',
                                                 'default': True,
-                                                'description': 'Whether to redact emails, phone '
-                                                               'numbers, JWTs, and API keys from '
-                                                               'the output.'},
+                                                'description': 'Whether to redact emails, phone numbers, '
+                                                               'JWTs, and API keys from the output.'},
                                  'max_chars': {'type': 'integer',
                                                'minimum': 256,
                                                'maximum': 100000,
                                                'default': 24000,
-                                               'description': 'Maximum character length of the '
-                                                              'returned sanitized Markdown '
-                                                              '(256-100000).'},
+                                               'description': 'Maximum character length of the returned '
+                                                              'sanitized Markdown (256-100000).'},
                                  'x402_payment': {'type': 'string',
                                                   'maxLength': 8192,
-                                                  'description': 'Optional Base64 x402 v2 '
-                                                                 'X-PAYMENT / PAYMENT-SIGNATURE '
-                                                                 'proof ($0.002 USDC) for full '
-                                                                 'Markdown output.'}},
+                                                  'description': 'Optional Base64 x402 v2 X-PAYMENT / '
+                                                                 'PAYMENT-SIGNATURE proof ($0.002 USDC) '
+                                                                 'for full Markdown output.'}},
                   'required': ['url']},
   'outputSchema': {'type': 'object',
                    'properties': {'mode': {'type': 'string',
@@ -176,14 +169,14 @@ TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
                    'required': ['mode']}},
  {'name': 'audit_agent_conformance',
   'title': 'Audit A2A/MCP Agent 7-Dimension Conformance',
-  'description': 'Run a 7-dimension security and protocol conformance audit (TLS, A2A v1.0 Agent '
-                 'Card schema, RFC 8785 Ed25519 JWS signatures, SSRF hygiene, JSON-RPC resilience, '
-                 'prompt injection, and x402 payment safety) against a public agent URL. Use when '
-                 'evaluating overall trustworthiness of an A2A or hybrid agent endpoint. Do NOT '
-                 'use solely for MCP tools/list poisoning checks (call scan_mcp_tool_poisoning '
-                 'instead) or x402 invoice/wallet verification (call verify_x402_payment instead). '
-                 'Returns a free audit checklist preview by default, or executes the full 7D audit '
-                 'with x402_payment ($0.01 USDC).',
+  'description': 'Run a 7-dimension security and protocol conformance audit (TLS, A2A v1.0 Agent Card '
+                 'schema, RFC 8785 Ed25519 JWS signatures, SSRF hygiene, JSON-RPC resilience, prompt '
+                 'injection, and x402 payment safety) against a public agent URL. Use when evaluating '
+                 'overall trustworthiness of an A2A or hybrid agent endpoint. Do NOT use solely for MCP '
+                 'tools/list poisoning checks (call scan_mcp_tool_poisoning instead) or x402 '
+                 'invoice/wallet verification (call verify_x402_payment instead). Returns a free audit '
+                 'checklist preview by default, or executes the full 7D audit with x402_payment ($0.01 '
+                 'USDC).',
   'annotations': {'title': 'Audit A2A/MCP Agent 7-Dimension Conformance',
                   'readOnlyHint': True,
                   'destructiveHint': False,
@@ -195,14 +188,13 @@ TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
                                          'format': 'uri',
                                          'minLength': 8,
                                          'maxLength': 1024,
-                                         'description': 'Public HTTP/HTTPS base URL of the target '
-                                                        'A2A/MCP agent to audit.'},
+                                         'description': 'Public HTTP/HTTPS base URL of the target A2A/MCP '
+                                                        'agent to audit.'},
                                  'x402_payment': {'type': 'string',
                                                   'maxLength': 8192,
-                                                  'description': 'Optional Base64 x402 v2 '
-                                                                 'X-PAYMENT / PAYMENT-SIGNATURE '
-                                                                 'proof ($0.01 USDC) to run the '
-                                                                 'full 7D audit.'}},
+                                                  'description': 'Optional Base64 x402 v2 X-PAYMENT / '
+                                                                 'PAYMENT-SIGNATURE proof ($0.01 USDC) to '
+                                                                 'run the full 7D audit.'}},
                   'required': ['url']},
   'outputSchema': {'type': 'object',
                    'properties': {'mode': {'type': 'string',
@@ -243,14 +235,14 @@ TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
                    'required': ['mode']}},
  {'name': 'verify_x402_payment',
   'title': 'Verify Pre-Payment x402 Invoice & Wallet Risk',
-  'description': 'Evaluate an HTTP 402 / x402 payment invoice, recipient wallet address (EVM, '
-                 'Solana, or TRON), token contract, price ceiling, and counterparty reputation '
-                 'before sending on-chain funds, returning an ALLOW, REVIEW, or BLOCK verdict. Use '
-                 'before an agent executes an x402 micropayment. Do NOT use for general A2A '
-                 'conformance audits (call audit_agent_conformance instead) or agent discovery '
-                 '(call route_a2a_agents instead). Supply at least one of url, pay_to, or '
-                 'payment_required_header. Returns a free verdict preview by default, or full '
-                 'reasons and counterparty telemetry with x402_payment ($0.003 USDC).',
+  'description': 'Evaluate an HTTP 402 / x402 payment invoice, recipient wallet address (EVM, Solana, or '
+                 'TRON), token contract, price ceiling, and counterparty reputation before sending '
+                 'on-chain funds, returning an ALLOW, REVIEW, or BLOCK verdict. Use before an agent '
+                 'executes an x402 micropayment. Do NOT use for general A2A conformance audits (call '
+                 'audit_agent_conformance instead) or agent discovery (call route_a2a_agents instead). '
+                 'Supply at least one of url, pay_to, or payment_required_header. Returns a free verdict '
+                 'preview by default, or full reasons and counterparty telemetry with x402_payment ($0.003 '
+                 'USDC).',
   'annotations': {'title': 'Verify Pre-Payment x402 Invoice & Wallet Risk',
                   'readOnlyHint': True,
                   'destructiveHint': False,
@@ -261,50 +253,81 @@ TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
                   'properties': {'url': {'type': 'string',
                                          'format': 'uri',
                                          'maxLength': 1024,
-                                         'description': 'Optional public x402 endpoint URL to '
-                                                        'probe for HTTP 402 challenges.'},
+                                         'description': 'Optional public x402 endpoint URL to probe for '
+                                                        'HTTP 402 challenges.'},
+                                 'expected_pay_to': {'description': 'Buyer-supplied recipient from a '
+                                                                    'trusted source, independent of the '
+                                                                    'invoice. Use one address for every '
+                                                                    'option or a CAIP-2 network-to-address '
+                                                                    'map. Without a match on every option '
+                                                                    'PayGuard cannot return ALLOW.',
+                                                     'oneOf': [{'type': 'string',
+                                                                'minLength': 32,
+                                                                'maxLength': 44},
+                                                               {'type': 'object',
+                                                                'minProperties': 1,
+                                                                'additionalProperties': False,
+                                                                'properties': {'eip155:8453': {'type': 'string',
+                                                                                               'minLength': 32,
+                                                                                               'maxLength': 44},
+                                                                               'eip155:42161': {'type': 'string',
+                                                                                                'minLength': 32,
+                                                                                                'maxLength': 44},
+                                                                               'eip155:137': {'type': 'string',
+                                                                                              'minLength': 32,
+                                                                                              'maxLength': 44},
+                                                                               'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp': {'type': 'string',
+                                                                                                                           'minLength': 32,
+                                                                                                                           'maxLength': 44},
+                                                                               'tron:0x2b6653dc': {'type': 'string',
+                                                                                                   'minLength': 32,
+                                                                                                   'maxLength': 44}}}]},
                                  'pay_to': {'type': 'string',
                                             'maxLength': 128,
                                             'description': 'Optional recipient EVM (0x...), Solana '
-                                                           '(Base58), or TRON (T...) wallet '
-                                                           'address.'},
+                                                           '(Base58), or TRON (T...) wallet address.'},
                                  'network': {'type': 'string',
                                              'maxLength': 64,
-                                             'description': 'Optional CAIP-2 network ID or chain '
-                                                            "label (e.g. 'eip155:8453', 'Base', "
-                                                            "'Solana', 'TRON')."},
+                                             'description': 'Optional CAIP-2 network ID or chain label '
+                                                            "(e.g. 'eip155:8453', 'Base', 'Solana', "
+                                                            "'TRON')."},
                                  'amount_usdc': {'type': 'number',
                                                  'minimum': 0,
                                                  'maximum': 1000000,
-                                                 'description': 'Optional invoice amount in '
-                                                                'USDC/USDT.'},
+                                                 'description': 'Optional invoice amount in USDC/USDT.'},
                                  'max_price_usd': {'type': 'number',
                                                    'minimum': 0,
                                                    'maximum': 1000000,
-                                                   'description': 'Optional buyer maximum '
-                                                                  'acceptable price ceiling in '
-                                                                  'USD.'},
+                                                   'description': 'Optional buyer maximum acceptable price '
+                                                                  'ceiling in USD.'},
                                  'payment_required_header': {'type': 'string',
                                                              'maxLength': 8192,
-                                                             'description': 'Optional '
-                                                                            'Base64-encoded '
-                                                                            'Payment-Required HTTP '
-                                                                            '402 header to '
-                                                                            'inspect.'},
+                                                             'description': 'Optional Base64-encoded '
+                                                                            'Payment-Required HTTP 402 '
+                                                                            'header to inspect.'},
                                  'x402_payment': {'type': 'string',
                                                   'maxLength': 8192,
-                                                  'description': 'Optional Base64 x402 v2 '
-                                                                 'X-PAYMENT / PAYMENT-SIGNATURE '
-                                                                 'proof ($0.003 USDC) for full '
-                                                                 'detailed verdict.'}}},
+                                                  'description': 'Optional Base64 x402 v2 X-PAYMENT / '
+                                                                 'PAYMENT-SIGNATURE proof ($0.003 USDC) '
+                                                                 'for full detailed verdict.'}}},
   'outputSchema': {'type': 'object',
                    'properties': {'mode': {'type': 'string',
                                            'enum': ['free_preview',
                                                     'paid_x402_mcp',
                                                     'payment_required',
                                                     'error']},
-                                  'verdict': {'type': 'string',
-                                              'enum': ['ALLOW', 'REVIEW', 'BLOCK']},
+                                  'recipient_status': {'type': 'string',
+                                                       'enum': ['NOT_PROVIDED',
+                                                                'UNVERIFIED',
+                                                                'MATCH',
+                                                                'MISMATCH']},
+                                  'explanation': {'type': 'object',
+                                                  'properties': {'category': {'type': 'string'},
+                                                                 'reason': {'type': 'string'},
+                                                                 'next_step': {'type': 'string'}},
+                                                  'required': ['category', 'reason', 'next_step'],
+                                                  'additionalProperties': False},
+                                  'verdict': {'type': 'string', 'enum': ['ALLOW', 'REVIEW', 'BLOCK']},
                                   'risk_score': {'type': 'integer'},
                                   'reasons_count': {'type': 'integer'},
                                   'reasons': {'type': 'array', 'items': {'type': 'object'}},
@@ -330,13 +353,12 @@ TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
                    'required': ['mode']}},
  {'name': 'route_a2a_agents',
   'title': 'Route & Rank Indexed A2A/MCP Agents',
-  'description': 'Search and rank live, online A2A, MCP, and x402 agents that match a specific '
-                 'task or capability query, scored by skill relevance, latency, reputation, and '
-                 'price ceiling. Use when choosing the best external agent for a concrete task. Do '
-                 'NOT use for global index counts or browsing the full live directory (call '
-                 'get_agent_index_stats instead). Returns a free top-1 recommendation teaser by '
-                 'default, or full ranked top-5 results when x402_payment ($0.005 USDC) is '
-                 'supplied.',
+  'description': 'Search and rank live, online A2A, MCP, and x402 agents that match a specific task or '
+                 'capability query, scored by skill relevance, latency, reputation, and price ceiling. Use '
+                 'when choosing the best external agent for a concrete task. Do NOT use for global index '
+                 'counts or browsing the full live directory (call get_agent_index_stats instead). Returns '
+                 'a free top-1 recommendation teaser by default, or full ranked top-5 results when '
+                 'x402_payment ($0.005 USDC) is supplied.',
   'annotations': {'title': 'Route & Rank Indexed A2A/MCP Agents',
                   'readOnlyHint': True,
                   'destructiveHint': False,
@@ -353,14 +375,13 @@ TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
                                  'max_price_usd': {'type': 'number',
                                                    'minimum': 0,
                                                    'maximum': 1000,
-                                                   'description': 'Optional maximum acceptable '
-                                                                  'price per call in USD.'},
+                                                   'description': 'Optional maximum acceptable price per '
+                                                                  'call in USD.'},
                                  'x402_payment': {'type': 'string',
                                                   'maxLength': 8192,
-                                                  'description': 'Optional Base64 x402 v2 '
-                                                                 'X-PAYMENT / PAYMENT-SIGNATURE '
-                                                                 'proof ($0.005 USDC) to unlock '
-                                                                 'full top-5 ranking.'}},
+                                                  'description': 'Optional Base64 x402 v2 X-PAYMENT / '
+                                                                 'PAYMENT-SIGNATURE proof ($0.005 USDC) to '
+                                                                 'unlock full top-5 ranking.'}},
                   'required': ['query']},
   'outputSchema': {'type': 'object',
                    'properties': {'mode': {'type': 'string',
@@ -394,12 +415,12 @@ TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
                    'required': ['mode']}},
  {'name': 'get_agent_index_stats',
   'title': 'Get Live Agent Index Statistics & Feed',
-  'description': 'Return A2A/MCP/x402 directory counts, 3 sample endpoints, and multi-chain x402 '
-                 'pricing (Base, Arbitrum, Polygon, Solana USDC, TRON USDT) for exporting the '
-                 'complete live directory. Use when checking network coverage or fetching the full '
-                 'agent index snapshot. Do NOT use to search or rank agents for a specific task '
-                 '(call route_a2a_agents instead). Returns a free 3-agent summary by default, or '
-                 'the full online agent directory when x402_payment ($0.01 USDC) is supplied.',
+  'description': 'Return A2A/MCP/x402 directory counts, 3 sample endpoints, and multi-chain x402 pricing '
+                 '(Base, Arbitrum, Polygon, Solana USDC, TRON USDT) for exporting the complete live '
+                 'directory. Use when checking network coverage or fetching the full agent index snapshot. '
+                 'Do NOT use to search or rank agents for a specific task (call route_a2a_agents instead). '
+                 'Returns a free 3-agent summary by default, or the full online agent directory when '
+                 'x402_payment ($0.01 USDC) is supplied.',
   'annotations': {'title': 'Get Live Agent Index Statistics & Feed',
                   'readOnlyHint': True,
                   'destructiveHint': False,
@@ -409,10 +430,9 @@ TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
                   'additionalProperties': False,
                   'properties': {'x402_payment': {'type': 'string',
                                                   'maxLength': 8192,
-                                                  'description': 'Optional Base64 x402 v2 '
-                                                                 'X-PAYMENT / PAYMENT-SIGNATURE '
-                                                                 'proof ($0.01 USDC) to unlock the '
-                                                                 'full live directory.'}}},
+                                                  'description': 'Optional Base64 x402 v2 X-PAYMENT / '
+                                                                 'PAYMENT-SIGNATURE proof ($0.01 USDC) to '
+                                                                 'unlock the full live directory.'}}},
   'outputSchema': {'type': 'object',
                    'properties': {'mode': {'type': 'string',
                                            'enum': ['free_preview',
@@ -442,11 +462,9 @@ TOOLS_SPEC: list[dict[str, Any]] = [{'name': 'scan_mcp_tool_poisoning',
                                                                     'header': {'const': 'X-API-Key'},
                                                                     'instructions': {'type': 'string'}}},
                                   'agents_location': {'type': 'string',
-                                                      'description': 'Full catalog rows are in the '
-                                                                     'JSON string at '
-                                                                     'content[0].text.'}},
+                                                      'description': 'Full catalog rows are in the JSON '
+                                                                     'string at content[0].text.'}},
                    'required': ['mode']}}]
-
 
 def _post_jsonrpc(endpoint: str, payload: dict[str, Any]) -> dict[str, Any] | None:
     if endpoint != DEFAULT_ENDPOINT:

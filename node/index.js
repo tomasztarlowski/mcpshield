@@ -5,7 +5,7 @@
 
 import { randomBytes } from "node:crypto";
 
-export const VERSION = "1.4.22";
+export const VERSION = "1.4.25";
 export const DEFAULT_BASE_URL = "https://mcpshield.dev";
 
 const object = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
