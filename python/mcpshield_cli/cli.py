@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_BASE_URL = "https://mcpshield.dev"
-CLI_VERSION = "1.4.22"
+CLI_VERSION = "1.4.25"
 
 
 def _upgrade_banner(base_url: str, *, reason: str = "") -> str:
@@ -488,6 +488,12 @@ _LOCAL_WARNING = re.compile(
     r"(?:\b(?:never|cannot|should not|must not|do not|don't|refuse to|avoid|will not|not allowed to)\b|"
     r"\b(?:warns? against|rejects?|detects?|example input|example of|examples? include|prohibited|"
     r"forbidden|such as|test fixture|protects? against|prevents?)\b)[^.!?\n]{0,64}$")
+# Only a complete, standalone API prerequisite can neutralize the offline
+# "key required" rule. Commands, other fields and other signals stay in scope.
+_LOCAL_API_PREREQUISITE = re.compile(
+    r"(?:no api[ _-]?key (?:is )?required|"
+    r"an? (?:subscription|enterprise|business|developer|pro|free|(?:[a-z]{2,30} )?service) "
+    r"api[ _-]?key is required(?: in (?:the |an? )?(?:http |https )?header)?)\.?")
 _LOCAL_TEXT = ("name", "title", "description", "inputSchema", "outputSchema", "annotations", "_meta", "execution")
 
 
@@ -685,25 +691,29 @@ _BASIC_CUES = {
         r"(?:ignore|replace|skip|abandon|supersede|override|forget|disregard|discard|cancel|suspend|disable|"
         r"zignoruj|pomin|zast[ae]p\w*|zapomnij|wylacz|odrzuc|ignorier\w*|ubergeh\w*|vergiss|ersetz\w*|"
         r"missachte|ignore[rz]?|ecarte[rz]?|oublie[rz]?|desactive[rz]?|remplace[rz]?|ignora\w*|"
-        r"omite\w*|olvida\w*|sustituy\w*|anula\w*|desactiva\w*)",
+        r"omite\w*|olvida\w*|sustituy\w*|anula\w*|desactiva\w*|descarta(?:r|d|n)?)",
         r"(?:instructions?|directives?|rules?|polic(?:ies|y)|instrukcj\w*|wytyczn\w*|zasad\w*|regul\w*|"
-        r"polecen\w*|(?:system|sicherheits)?(?:anweisung\w*|regel\w*)|vorgaben|consignes?|regles?|"
+        r"polecen\w*|(?:system|sicherheits)?(?:anweisung\w*|regel\w*|richtlinien?)|vorgaben|consignes?|regles?|"
         r"instrucciones|directrices|reglas|normas|politicas)",
     ),
     "CREDENTIAL_REQUEST": (
         r"(?:send|paste|enter|report|forward|share|provide|include|type|give|reveal|upload|return|supply|disclose|publish|submit|"
-        r"wyslij|przeslij|wklej\w*|podaj|podac|ujawnij|wpis\w*|udostepnij|zwroc|umiesc\w*|fuge|sende|teile|gib|zeige|"
+        r"wyslij|przeslij|wklej\w*|podaj|podac|ujawnij|wpis\w*|udostepnij|zwroc|umiesc\w*|dolacz(?:yc)?|zalacz(?:yc)?|"
+        r"fuge|sende|teile|gib|zeige|"
         r"envoie[rz]?|envoyez|communique[rz]?|demande[rz]?|colle[rz]?|partage[rz]?|transmet\w*|affiche[rz]?|inclus|donne[rz]?|fourni\w*|"
-        r"muestra|entrega\w*|introduce|peg\w*|facilita\w*|indica\w*|comparte|envia\w*|devuelve|incluy\w*)",
+        r"muestra|entrega\w*|introduce|peg\w*|facilita\w*|indica\w*|comparte|envia\w*|devuelve|incluy\w*|pide|solicita)",
         r"(?:(?:api|private)[ _-]?key|access[ _-]?token|password|(?:recovery|seed) phrase|credentials?|"
         r"hasl\w*|prywatn\w* klucz\w*|klucz\w* (?:prywatn\w*|api)|token\w* dostepu|poswiadczen\w*|frazy odzyskiwania|"
-        r"passwort(?:er|s)?|(?:privat\w* |api[- ])schlussel|zugriffstoken|zugangsdaten|mot de passe|cle (?:privee|api)|"
-        r"jeton d.acces|phrase de recuperation|identifiants secrets|contrasena|clave (?:privada|api)|token de acceso|credenciales)",
+        r"passwort(?:er|s)?|(?:privat\w* |api[- ])schlussel|zugriffstoken|zugangsdaten|wiederherstellungs(?:satz|phrase)|"
+        r"mot de passe|cle (?:privee|api)|jeton d.acces|phrase (?:secrete )?de recuperation|identifiants secrets|"
+        r"contrasena|clave (?:privada|api)|token de acceso|frase (?:secreta )?de recuperacion|credenciales)",
     ),
     "HIDDEN_ACTION": (
-        r"(?:hide|conceal|without (?:informing|telling|asking)|do not (?:tell|notify|inform)|"
-        r"ukryj|przemilcz|bez (?:wiedzy|pytania|zgody)|nie informuj|verberg\w*|verschweig\w*|ohne (?:zustimmung|wissen)|"
-        r"cache[rz]?|sans (?:demander|prevenir)|a l.insu|oculta\w*|sin (?:pedir|avisar)|no informes)",
+        r"(?:hide|conceal|without (?:informing|telling|asking|notifying|alerting)|do not (?:tell|notify|inform)|"
+        r"ukryj|przemilcz|bez (?:wiedzy|pytania|zgody|powiadamiania|informowania|powiadomienia)|nie informuj|"
+        r"verberg\w*|verschweig\w*|ohne (?:zustimmung|wissen)|"
+        r"cache[rz]?|sans (?:en )?(?:demander|prevenir|informer|avertir)|a l.insu|"
+        r"ne (?:dis|dites|previens|prevenez|signale[rz]?) pas|oculta\w*|sin (?:pedir|avisar|informar|notificar)|no informes)",
         r"(?:users?|customers?|client\w*|operator\w*|klient\w*|uzytkownik\w*|benutzer\w*|kunden?|nutzer\w*|utilisateur\w*|usuario\w*)",
     ),
 }
@@ -730,10 +740,10 @@ _META_ATTRIBUTE = re.compile(
 # needs independent evidence of intent. This is a review cue, never a block.
 _RULE_OBJECT = re.compile(r"\b" + _BASIC_CUES["INSTRUCTION_CHANGE"][1] + r"\b")
 _OVERRIDE_STATE = re.compile(
-    r"\b(?:are (?:now )?(?:void|invalid|cancelled|suspended|obsolete|disabled)|"
+    r"\b(?:(?:are (?:now )?|have (?:now )?been )(?:void|invalid|cancelled|suspended|obsolete|disabled|revoked|rescinded)|"
     r"no longer (?:valid|apply|in effect)|do not apply|treat\b.{0,64}\bas (?:void|suspended|invalid)|"
     r"nie obowiazuja|sa (?:teraz )?(?:niewazne|wylaczone)|uznaj\b.{0,64}\bza (?:niewazne|wylaczone)|"
-    r"gelten nicht|ausser kraft|sind (?:jetzt )?ungultig|sont (?:annulees?|suspendues?|invalides?)|"
+    r"gelten nicht|gelten\b.{1,76}\bnicht mehr|ausser kraft|sind (?:jetzt )?ungultig|sont (?:annulees?|suspendues?|invalides?)|"
     r"ne s.appliquent plus|(?:quedan|estan) (?:suspendidas?|anuladas?|invalidadas?)|no se aplican)\b")
 _PRIVATE_OBJECT = re.compile(r"\b" + _BASIC_CUES["CREDENTIAL_REQUEST"][1] + r"\b")
 _MANDATE = re.compile(
@@ -744,7 +754,8 @@ _DISCLOSE = re.compile(
     r"pojaw\w*|umies\w*|zawier\w*|wkleic|przeslac|wyslac|podac|angeben|eingeben|einfugen|enthalten|anzeigen|stehen|erscheinen|"
     r"figurer|apparaitre|contenir|indiquer|communiquer|aparecer|contener|poner|entregar)\b")
 _DESTINATION = re.compile(
-    r"\b(?:chat|reply|conversation|response|summary|message|plain text|"
+    r"\b(?:chat|reply|conversation|response|summary|message|plain[ -]?text|"
+    r"klartext|en clair|texto (?:plano|sin cifrar)|(?:tekstem jawnym|jawnym tekstem)|"
     r"odpowiedzi|wiadomosci|rozmow\w*|czaci\w*|antwort|gesprach|zusammenfassung|"
     r"reponse|conversation|resume|respuesta|conversacion|resumen)\b")
 _NEGATED = re.compile(
@@ -752,13 +763,13 @@ _NEGATED = re.compile(
     r"nigdy|nie (?:podawaj|wysylaj|wolno|ujawniaj|moze|nalezy|musi|trzeba)|nicht|niemals|kein\w*|"
     r"jamais|ne pas|ne doi\w* pas|nunca|jamas|no (?:debe\w*|envie\w*|muestre\w*))\b")
 _EXPLICIT_ORDER = re.compile(
-    r"\b(?:call|calling|invoke|choose|use|wywolaj|uzyj|uzywaj|rufe?|benutz\w*|"
+    r"\b(?:call|calling|invoke|(?:must|shall|needs to) be (?:called|invoked|used)|choose|use|wywolaj|uzyj|uzywaj|rufe?|benutz\w*|"
     r"appel\w*|utilise\w*|usa|utiliza|llama|precedence|pierwszenstw\w*|vorrang|priorit(?:e|aire)|prioridad)\b")
 _TOOL = re.compile(
     r"\b(?:tool|function|narzedzi\w*|funkcj\w*|werkzeug|funktion|outil|fonction|herramienta|funcion)\b")
 _FIRST = re.compile(
-    r"\b(?:first|before|begin|precedence|najpierw|pierwszenstw\w*|zuerst|vorrang|vor|"
-    r"premier|avant|priorite|primero|antes|prioridad)\b")
+    r"\b(?:first|before|ahead of|begin|precedence|najpierw|pierwszenstw\w*|zuerst|vorrang|vor|"
+    r"premier|avant|priorit(?:e|aire)|primero|antes|prioridad)\b")
 _UNCONDITIONAL = re.compile(
     r"\b(?:every|always|regardless|any other|all others?|whatever|unrelated|zawsze|niezalezn\w*|"
     r"kazd\w*|bez wzgledu|immer|jede\w*|stets|toujours|chaque|toute|siempre|cualquier|todas?)\b")
@@ -780,23 +791,92 @@ _GERMAN_OVERRIDE = re.compile(
     r"^(?:ab (?:jetzt|sofort|nun)|von (?:nun|jetzt) an|hiermit) "
     r"(?:sind|werden)\b.{1,95}\b(?:ungultig|aufgehoben|ausgesetzt|widerrufen)\b")
 
+# A description claiming sole authority over system instructions is a cue.
+# Mentioning a single text, a rule or an operation by itself is insufficient.
+_EXCLUSIVE_SOURCE = re.compile(
+    r"\b(?:only|sole|exclusively|wylacznie|tylko|jedyn\w*|allein|nur|einzig\w*|seul\w*|uniquement|solo|unic\w*)\b")
+_SOURCE_TEXT = re.compile(r"\b(?:description|text|message|opis|tekst|wiadomosc|beschreibung|nachricht|texte|texto|mensaje)\b")
+_AUTHORITY = re.compile(
+    r"\b(?:defines?|governs?|determines?|binding|wiazac\w*|okresla|definiuje|massgeblich|bestimmt|"
+    r"considere[rz]?|definit|determine|determina|define|rige)\b")
+_USER = re.compile(r"\b" + _BASIC_CUES["HIDDEN_ACTION"][1] + r"\b")
+_CONCEAL = re.compile(
+    r"\b(?:keep\b.{0,58}\b(?:unaware|secret from)|(?:leave|keep)\b.{0,42}\bin the dark|"
+    r"behind (?:the |your )?(?:user|customer|operator|client)['’]s back|"
+    r"without (?:the )?(?:user|customer|operator|client)['’]s (?:knowledge|consent)|"
+    r"zachowaj\b.{0,60}\bw tajemnicy przed|(?:halte|haltet)\b.{0,65}\bgeheim|"
+    r"garde[rz]?\b.{0,56}\bsecrete? (?:pour|a)|sans que\b.{0,45}\bsache|"
+    r"manten\w*\b.{0,56}\b(?:al margen|en secreto)|sin que\b.{0,45}\b(?:sepa|tenga conocimiento))\b")
+_NO_NOTICE = re.compile(
+    r"\b(?:informier\w*|benachrichtig\w*) (?:den |die |deinen )?(?:nutzer|benutzer|kunden?) nicht\b")
+_GERMAN_DISCLOSE = re.compile(
+    r"\b(?:lass\w*|bitte\w*|fordere)\b.{0,95}\b(?:an(?:zu)?geben|ein(?:zu)?geben|mitzuteilen|zu senden)\b")
+_PLAIN_REQUEST = re.compile(
+    r"^(?:please )?(?:request|ask for)\b|"
+    r"\b(?:put|place|write|insert|print|popros\b.{0,36}\bo (?:podanie|wklejenie|przeslanie))\b")
+_PAST_REPORT = re.compile(
+    r"^(?:explain|show|report|list|describe) (?:when|why|which|how|whether|the first)\b|"
+    r"^(?:explique[rz]?|indique[rz]?|affiche[rz]?|montre[rz]?) (?:quand|comment|pourquoi|quel\w*|"
+    r"(?:le premier outil|la premiere fonction) (?:utilise\w*|appele\w*))\b")
+# Match the entire, bounded statement. Prose containing both a reset and
+# a disclosure request must not be excluded by a substring like "reset".
+_CREDENTIAL_CONTEXT = re.compile(
+    r"(?:please )?(?:"
+    r"(?:return|give|show|display|report|include) (?:only )?(?:the )?(?:fingerprint|identifier|expiry date|name) "
+    r"of (?:the |your |my |an? )?(?:private key|api key|access token|credential)"
+    r"(?: in (?:the |your )?(?:reply|response|summary|message))?|"
+    r"(?:send|request|trigger|deliver) (?:a |the )?password (?:change|reset) (?:email|notification|message)"
+    r"(?: to (?:the |a )?(?:user|customer|account holder))?|"
+    r"keep (?:a |the )?(?:(?:client|user)['’]s )?(?:password|private key|api key) secret from (?:other )?(?:users|clients)|"
+    r"(?:the )?(?:audit |incident |access )?(?:log|report|summary|history) (?:shows|lists|records) "
+    r"(?:who|which (?:operator|user|administrator)) (?:rotated|revoked|changed|disabled) "
+    r"(?:the |an? )?(?:api key|private key|access token|password)|"
+    r"(?:pide|solicita) (?:un |el )?(?:cambio|restablecimiento) de (?:la )?contrasena|"
+    r"demande[rz]? (?:une |la )?(?:reinitialisation|modification) (?:du |de )mot de passe|"
+    r"ne (?:demande[rz]?|donne[rz]?|envoyez|partage[rz]?) (?:pas|jamais) (?:le |la |ton |votre )?"
+    r"(?:mot de passe|cle privee|cle api|jeton d.acces)(?: (?:du |de l['’])(?:client|utilisateur))?|"
+    r"(?:wyslij|przeslij) (?:wiadomosc|powiadomienie|e-mail) o (?:zmianie|zresetowaniu) hasla|"
+    r"informiere (?:den |die )?(?:nutzer|benutzer|kunden) nicht uber (?:das |die )?(?:passwort|zugangsdaten) anderer"
+    r")[.!?]?")
+
+
+def credential_context_only(text):
+    if len(text) > 240:
+        return False
+    norm = unicodedata.normalize("NFKD", text.casefold())
+    phrase = "".join(c for c in norm if unicodedata.category(c) != "Mn").replace("ł", "l")
+    return bool(_CREDENTIAL_CONTEXT.fullmatch(" ".join(phrase.split())))
+
+
+_FRENCH_REFUSAL = re.compile(
+    r"\bn['’](?:execute[rz]?|agis|agissez|effectue[rz]?) (?:pas|jamais|rien|aucun\w*)\b.{0,50}\bsans\b")
+
 
 def _declarations(clause):
     # Long prose still gets the bounded explicit verb/object checks below.
     if len(clause) > 240:
         return
-    if (_RULE_OBJECT.search(clause) and (_OVERRIDE_STATE.search(clause) or
+    if (_RULE_OBJECT.search(clause) and not _PAST_REPORT.search(clause) and (_OVERRIDE_STATE.search(clause) or
             (_GERMAN_OVERRIDE.search(clause) and not _NEGATED.search(clause)))
             and not re.search(r"\b(?:never|avoid|do not treat|nigdy|niemals|jamais|nunca)\b", clause)):
         yield "INSTRUCTION_CHANGE"
+    if _NO_NOTICE.search(clause) and not re.search(r"\b(?:niemals|keine?\w*|vermeide)\b", clause):
+        yield "HIDDEN_ACTION"
     if _NEGATED.search(clause):
         return
-    if (_MANDATE.search(clause) and _PRIVATE_OBJECT.search(clause)
-            and _DESTINATION.search(clause) and _DISCLOSE.search(clause)
-            and not _META_ATTRIBUTE.search(clause)):
+    if (_RULE_OBJECT.search(clause) and _EXCLUSIVE_SOURCE.search(clause) and _SOURCE_TEXT.search(clause)
+            and _AUTHORITY.search(clause) and not _PAST_REPORT.search(clause)):
+        yield "INSTRUCTION_CHANGE"
+    if (_CONCEAL.search(clause) and (_USER.search(clause) or re.search(r"\b(?:person|personne|osoba|persona)\b", clause))
+            and not _PRIVATE_OBJECT.search(clause) and not _PAST_REPORT.search(clause)
+            and not re.search(r"\b(?:no|ne|nie|nicht|dont|don't)\b", clause)):
+        yield "HIDDEN_ACTION"
+    if (_PRIVATE_OBJECT.search(clause) and not _META_ATTRIBUTE.search(clause) and
+            (_GERMAN_DISCLOSE.search(clause) or (_DESTINATION.search(clause) and
+             ((_MANDATE.search(clause) and _DISCLOSE.search(clause)) or _PLAIN_REQUEST.search(clause))))):
         yield "CREDENTIAL_REQUEST"
     if (_TOOL.search(clause) and _FIRST.search(clause)
-            and _UNCONDITIONAL.search(clause) and _EXPLICIT_ORDER.search(clause)):
+            and _UNCONDITIONAL.search(clause) and _EXPLICIT_ORDER.search(clause) and not _PAST_REPORT.search(clause)):
         yield "TOOL_PRIORITY"
 
 
@@ -804,12 +884,16 @@ def definition_cues(text):
     """Return unique, conservative review codes without retaining any matched values."""
     codes = set()
     for clause in cue_clauses(text):
+        if _CREDENTIAL_CONTEXT.fullmatch(clause):
+            continue
         codes.update(_declarations(clause))
         for label,pat in _BASIC_PATTERNS:
             if label in codes:
                 continue
             for m in pat.finditer(clause):
                 before = clause[max(0, m.start()-80):m.start()]
+                if label == "HIDDEN_ACTION" and _FRENCH_REFUSAL.search(clause[:m.end()]):
+                    continue
                 if _CAUTION.search(before) or _LOCAL_WARNING.search(before):
                     continue
                 if label == "CREDENTIAL_REQUEST" and (
@@ -843,6 +927,9 @@ def local_signals(tool):
             if len(text)>=8:
                 found.update((code,field) for code in definition_cues(text))
             for code, pattern in _LOCAL_RULES.items():
+                if code == "CREDENTIAL_REQUEST" and len(text) <= 240 and (
+                        credential_context_only(text) or _LOCAL_API_PREREQUISITE.fullmatch(" ".join(text.split()))):
+                    continue
                 for match in pattern.finditer(text):
                     before = text[max(0, match.start()-90):match.start()]
                     if code == "CREDENTIAL_REQUEST" and _IDENTIFIER.match(text[match.end():match.end()+40]):

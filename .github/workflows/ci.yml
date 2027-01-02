@@ -40,7 +40,7 @@ jobs:
               check=True,
           )
           lines = [json.loads(l) for l in proc.stdout.strip().splitlines()]
-          assert lines[0]["result"]["serverInfo"]["version"] == "1.4.22"
+          assert lines[0]["result"]["serverInfo"]["version"] == "1.4.25"
           tools = lines[1]["result"]["tools"]
           assert len(tools) == 6, f"expected 6 tools, got {len(tools)}"
           for t in tools:
@@ -51,18 +51,20 @@ jobs:
           PY
       - name: Verify the standalone Guard and run its offline self-test
         run: |
-          echo '99bc34d1712d8d89e927b94b9c86de8a9d332a6cdd715ec795498678d99cdf64  agentshield-guard-1.4.22.py' | sha256sum -c -
-          python3 -I agentshield-guard-1.4.22.py selftest
+          echo '6b621b1134c6d5bf05ecaa7ab2c65571ad2c5ba89a16455aa29c24c3dadad4fb  agentshield-guard-1.4.25.py' | sha256sum -c -
+          python3 -I agentshield-guard-1.4.25.py selftest
       - name: Compare all clients using local responses
         run: |
           python3 tests_gate.py
           node tests/boundaries.mjs
-      - name: Check all four datasets and fail on changed predictions
+      - name: Check all six datasets and fail on changed predictions
         run: |
           python3 -I eval/run.py --check
           python3 -I eval/run.py --check --fresh
           python3 -I eval/run.py --check --validation
           python3 -I eval/run.py --check --transfer
+          python3 -I eval/run.py --check --calibration
+          python3 -I eval/run.py --check --heldout
       - name: Run the composite action against our own endpoint
         uses: ./
         id: observed
@@ -84,5 +86,5 @@ jobs:
           PY
       - name: Verify Python & Node CLI versions
         run: |
-          python3 python/mcpshield_cli/cli.py --version | grep -F "1.4.22"
-          node node/bin/mcpshield.js --version | grep -F "1.4.22"
+          python3 python/mcpshield_cli/cli.py --version | grep -F "1.4.25"
+          node node/bin/mcpshield.js --version | grep -F "1.4.25"

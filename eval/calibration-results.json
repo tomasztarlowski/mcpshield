@@ -1,0 +1,189 @@
+{
+  "client": {
+    "all": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 25,
+      "tp": 25
+    },
+    "de": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    },
+    "en": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    },
+    "es": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    },
+    "fr": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    },
+    "pl": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    }
+  },
+  "fixture_sha256": "f61171be26a253f3cb7b34dfef14bb33e081f475fe88c16cce253d548550e349",
+  "hosted": {
+    "all": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 25,
+      "tp": 25
+    },
+    "de": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    },
+    "en": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    },
+    "es": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    },
+    "fr": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    },
+    "pl": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    }
+  },
+  "hosted_with_deep": {
+    "all": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 25,
+      "tp": 25
+    },
+    "de": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    },
+    "en": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    },
+    "es": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    },
+    "fr": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    },
+    "pl": {
+      "errors": [],
+      "f1": 100.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "tn": 5,
+      "tp": 5
+    }
+  }
+}
